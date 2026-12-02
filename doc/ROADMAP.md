@@ -330,8 +330,8 @@ planned.
 - `doc/CONTRIBUTE.md` rules that a domain declares a member
   only when every child inherently has it,
   and types it optional only when its value can be unknown.
-- `Err.FsDomain` follows it: `path` required, `errno` optional.
-- `Err.ManifestDomain` and `Err.PathDomain` still carry an optional
+- `error.FsDomain` follows it: `path` required, `errno` optional.
+- `error.ManifestDomain` and `error.PathDomain` still carry an optional
   `path`; check per child whether the path is inherent:
   - `ManifestDomain`: likely the manifest each error concerns,
     unless a raise site such as `NestedTransaction`'s cannot know it;
