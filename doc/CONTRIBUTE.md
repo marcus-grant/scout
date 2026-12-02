@@ -103,12 +103,15 @@ Every commit leaves the suite green.
 e2e tests carry `@pytest.mark.e2e`; `just test -m "not e2e"` is the
 fast loop.
 
-Before writing tests, read the `conftest.py` files covering the area
-and the neighboring test modules.
-Fixtures are the zero-arg calls of factories with override kwargs; a
-test that rebuilds a factory's work inline is a duplicate.
+Before writing tests,
+read the `conftest.py` files covering the area and the neighboring test modules.
+Fixtures are the zero-arg calls of factories with override kwargs;
+a test that rebuilds a factory's work inline is a duplicate.
 A test module is named for the source module it pins;
 a package's `__init__.py` is pinned in `test_<package>.py`.
+A blank line separates Arrange from Act when Arrange is more than a few lines;
+a one-line Act whose Assert reads straight off it
+may share a block with that Assert.
 
 A test that is hard to arrange means the code is drawn wrong;
 redraw it before writing the test and plan the change before proceeding.
@@ -145,6 +148,8 @@ Rich output, when it exists, is pinned structurally, never visually.
 
 The justfile follows this list; a change here changes the recipe.
 Use `uv run`, never a bare interpreter.
+`ruff check` enforces import sorting (I001), not line length;
+`just lint --fix` sorts imports in place.
 
 ### Commit sizing
 
@@ -217,6 +222,9 @@ descriptions.
 - ASCII only.
   No em dashes, arrows, emoji, or decorative Unicode.
 - Line length: commit body 72, prose 80, Python 88.
+  - 88 is the target for code; ruff does not enforce it (E501 is off).
+  - A docstring or string that cannot wrap may run over,
+    - only where a wrap would hurt readability.
 - In prose, sentence-ending punctuation is followed by a newline.
 - Singular directory names: `doc/`, `test/`, `script/`.
 - Nested bullet lists for related detail.
@@ -225,28 +233,37 @@ Code conventions:
 
 - Functions carry a docstring.
   Code is type annotated; dataclasses for basic data structures.
-- Stored paths are `PurePosixPath`, imported as
-  `from pathlib import PurePosixPath as PPP`.
-  `Path` exists only at the I/O boundary (scanner, `DBConnector`, CLI).
-- Errors: `import scout.lib.error as Err`.
-  - One hierarchy rooted at `Err.ScoutDomain`;
-    - every class is constructible from its message
-      and the members its condition cannot exist without.
+- Stored paths are `PurePosixPath`,
+  - imported as `from pathlib import PurePosixPath as PPP`.
+  - `Path` exists only at the I/O boundary (scanner, `DBConnector`, CLI).
+- Imports:
+  - Catalogue modules are imported as modules and...
+    - used qualified (`error.Unreadable`, `event.InitDone`).
+  - A catalogue module is broadly a list of:
+    - many peer types told apart mainly by type;
+      - `error`, `scout.lib.event`, `scout.cli.event`.
+  - Every other module, `models` included, is name-imported,
+    - to avoid stutter and long qualified access.
+  - A local that collides with a catalogue name is renamed (`evt`).
+  - Two catalogues of one name in a module take `as` aliases:
+    - (`cli_event`, `lib_event`).
+  - Ruff's isort decides import order and merging.
+- Errors: `from scout.lib import error`, used as `error.<Name>`.
+  - One hierarchy rooted at `error.ScoutDomain`;
+    - every class is constructible from its message and...
+    - the members its condition cannot exist without.
   - Names ending in `Domain` group errors and...
     - declare a member only when every child inherently has it;
     - type it optional only when its value can be unknown (`errno`);
-    - older domains with optional members are listed in ROADMAP
-      `### error-members`;
+    - older domains with optional members listed in ROADMAP `### error-members`;
     - concrete errors carry no `Error` suffix.
-  - `Err.ScoutUnknown.wrap` rewraps what Scout did not predict.
+  - `error.ScoutUnknown.wrap` rewraps what Scout did not predict.
   - Raised closest to where the concern lies;
     - excepted at the highest boundary best placed to resolve them.
-    - Usually that is an adapter boundary (the CLI, a plugin),
-      but not always.
-    - Sometimes it is in the lib, which resolves them into values
-      in an operation's event stream (`ReadFailed`).
-    - `scout_command` catches at the subcommand and maps to
-      message and exit code.
+    - Usually that is an adapter boundary (the CLI, a plugin), but not always.
+    - Sometimes it is in the lib,
+      - which resolves to values in an operation's event stream (`ReadFailed`).
+    - `scout_command` catches at the subcommand & maps to message and exit code.
 - Tables:
   - a `Repo`:
     - owns one table,
