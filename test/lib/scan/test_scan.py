@@ -16,20 +16,19 @@ import pytest
 from b3c32 import code_from_chunks
 
 from scout.lib import error, event
-from scout.lib import scan as mod_scan
 from scout.lib.fs.walk import WalkedDir
 from scout.lib.manifest import Manifest
 from scout.lib.models import DEFAULT_BITS, Hash, RecordChange
+from scout.lib.scan import (
+    ScanContext,
+    ScanOptions,
+    _scan_dir,
+    _scan_file,
+    scan,
+    update_from_walk,
+)
 from scout.lib.scan.hashing import HashingPolicy
 from scout.lib.scan.tally import ScanTally, Summary
-
-# Alias for module in test to shorten imports and invokes:
-ScanContext = mod_scan.ScanContext
-ScanOptions = mod_scan.ScanOptions
-_scan_dir = mod_scan._scan_dir
-_scan_file = mod_scan._scan_file
-scan = mod_scan.scan
-update_from_walk = mod_scan.update_from_walk
 
 # Alias for factory:
 # Creates default file with override kwargs:
