@@ -12,7 +12,7 @@ from pathlib import PurePosixPath as PPP
 import pytest
 from b3c32 import CERTIFIED_BITS, CROCKFORD32_ALPHABET, hash_b32, verify_conformance
 
-import scout.lib.error as Err
+from scout.lib import error
 from scout.lib.models import DirRecord, FileRecord, Hash, RecordChange
 from test.factory import mk_file_record, mk_stat
 
@@ -41,16 +41,16 @@ class TestHash:
         assert Hash(CODE) == Hash(CODE)
 
     def test_rejects_bad_symbols(self) -> None:
-        """A code outside the Crockford alphabet raises Err.BadHash."""
+        """A code outside the Crockford alphabet raises error.BadHash."""
         bad = BAD_SYMBOL + CODE[1:]
-        with pytest.raises(Err.BadHash) as exc:
+        with pytest.raises(error.BadHash) as exc:
             Hash(bad)
         assert exc.value.code == bad
 
     def test_rejects_uncertified_width(self) -> None:
-        """A code whose width is not certified raises Err.BadHash."""
+        """A code whose width is not certified raises error.BadHash."""
         bad = CODE[:-1]
-        with pytest.raises(Err.BadHash) as exc:
+        with pytest.raises(error.BadHash) as exc:
             Hash(CODE[:-1])
         assert exc.value.code == bad
 
@@ -96,7 +96,7 @@ class TestFileRecord:
     @pytest.mark.parametrize("kw", [{"hash": Hash("A" * 24)}, {"hashed": 7}])
     def test_rejects_hash_without_hashed(self, kw: dict) -> None:
         """hash and hashed must both be set or both be None."""
-        with pytest.raises(Err.UnpairedHash):
+        with pytest.raises(error.UnpairedHash):
             FileRecord(1, mk_stat(), **kw)
 
 

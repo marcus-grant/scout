@@ -10,7 +10,7 @@ from pathlib import PurePosixPath as PPP
 
 from b3c32 import code_from_chunks
 
-import scout.lib.error as Err
+from scout.lib import error
 from scout.lib.models import DEFAULT_BITS, FileRecord, FileStat, Hash
 from scout.lib.scan.hashing import HashingPolicy, hash_record
 
@@ -29,7 +29,7 @@ class TestHashRecord:
     def test_off_returns_record_without_hashing(self) -> None:
         """Policy OFF: the record comes back unchanged and nothing is hashed."""
 
-        def never(_: PPP) -> Hash | Err.Unreadable:
+        def never(_: PPP) -> Hash | error.Unreadable:
             raise AssertionError("hash_path called under OFF")
 
         result = hash_record(_RECORD, _PATH, OFF, 7, never)
@@ -46,8 +46,8 @@ class TestHashRecord:
         assert (result.hash, result.hashed) == (expected, 7)
 
     def test_unreadable_is_returned(self) -> None:
-        """An Err.Unreadable from hash_path comes back as is."""
-        unreadable = Err.Unreadable("Permission denied", path=PPP("a.txt"), errno=13)
+        """An error.Unreadable from hash_path comes back as is."""
+        unreadable = error.Unreadable("Permission denied", path=PPP("a.txt"), errno=13)
 
         result = hash_record(_RECORD, _PATH, NEEDED, 7, lambda _: unreadable)
 

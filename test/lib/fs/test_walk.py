@@ -16,7 +16,7 @@ from unittest.mock import Mock
 import factory
 import pytest
 
-import scout.lib.error as Err
+from scout.lib import error
 from scout.lib.fs.walk import (
     FileStat,
     _read_dir,
@@ -102,7 +102,7 @@ class TestReadEntry:
     def test_failed_stat_is_unreadable(self) -> None:
         """A stat failing with EIO reads as Unreadable at the entry's path."""
         read = _read_entry(self._entry("b1.txt", err=errno.EIO), PPP("b"))
-        assert isinstance(read, Err.Unreadable)
+        assert isinstance(read, error.Unreadable)
         assert (read.path, read.errno) == (PPP("b/b1.txt"), errno.EIO)
 
     def test_vanished_entry_is_dropped(self) -> None:

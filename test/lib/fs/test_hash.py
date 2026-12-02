@@ -12,7 +12,7 @@ import factory
 import pytest
 from b3c32 import code_from_chunks
 
-import scout.lib.error as Err
+from scout.lib import error
 from scout.lib.fs.hash import hash_file
 from scout.lib.models import DEFAULT_BITS, Hash
 
@@ -45,7 +45,7 @@ class TestHashFile:
 
         result = hash_file(tree.root, PPP("b/b1.txt"))
 
-        assert isinstance(result, Err.Unreadable)
+        assert isinstance(result, error.Unreadable)
         assert result.errno == errno.EACCES
         assert result.path == PPP("b/b1.txt")
 

@@ -13,7 +13,7 @@ import factory
 import pytest
 from assertion import assert_err_fields
 
-import scout.lib.error as Err
+from scout.lib import error
 from scout.lib.manifest import Manifest
 
 OPTIONAL = ["comment", "fs_type", "fs_uuid", "fs_label", "fs_model", "hostname"]
@@ -47,11 +47,11 @@ class TestMetaRepo:
         assert getattr(repo, key) == expect
 
     def test_required_absent_raises(self, manifest: Manifest) -> None:
-        """A required key with no row raises Err.NotAManifest."""
+        """A required key with no row raises error.NotAManifest."""
         path_posix = manifest.db.path.as_posix()
         with sql.connect(manifest.db.path) as conn:
             conn.execute("DELETE FROM meta")
-        with pytest.raises(Err.NotAManifest) as exc:
+        with pytest.raises(error.NotAManifest) as exc:
             _ = manifest.meta.root
         assert_err_fields(exc, path_posix, "root", path=PPP(path_posix))
 

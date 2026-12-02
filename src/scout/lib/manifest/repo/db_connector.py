@@ -9,7 +9,7 @@ import sqlite3 as sql
 from pathlib import Path
 from pathlib import PurePosixPath as PPP
 
-import scout.lib.error as Err
+from scout.lib import error
 
 
 class DBConnector:
@@ -28,22 +28,22 @@ class DBConnector:
         """Return an autocommit connection to path or raise the matching error."""
         if not path.exists():
             msg = f"no manifest file at {path}"
-            raise Err.NoManifest(msg, path=PPP(path.as_posix()))
+            raise error.NoManifest(msg, path=PPP(path.as_posix()))
         with path.open("rb") as f:
             if f.read(16) != b"SQLite format 3\x00":  # SQLite3 magic bytes check
                 msg = f"not a SQLite file: {path}"
-                raise Err.NotAManifest(msg, path=PPP(path.as_posix()))
+                raise error.NotAManifest(msg, path=PPP(path.as_posix()))
         q = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta'"
         if sql.connect(path, isolation_level=None).execute(q).fetchone() is None:
             msg = f"no meta table: {path}"
-            raise Err.NotAManifest(msg, path=PPP(path.as_posix()))
+            raise error.NotAManifest(msg, path=PPP(path.as_posix()))
         return sql.connect(path, isolation_level=None)
 
     def begin(self) -> None:
         """Start a transaction; raise NestedTransaction if one is open."""
         if self.conn.in_transaction:
             msg = f"transaction already open on {self.path}"
-            raise Err.NestedTransaction(msg, path=PPP(self.path.as_posix()))
+            raise error.NestedTransaction(msg, path=PPP(self.path.as_posix()))
         self.conn.execute("BEGIN;")
 
     def commit(self) -> None:

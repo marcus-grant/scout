@@ -15,7 +15,7 @@ import factory
 import pytest
 from assertion import assert_err_fields
 
-import scout.lib.error as Err
+from scout.lib import error
 from scout.lib.manifest import Manifest
 
 TABLES = {"meta", "scan", "dir", "file"}
@@ -80,28 +80,28 @@ class TestInit:
             assert conn.execute("SELECT id, path FROM dir").fetchall() == [(0, ".")]
 
     def test_refuses_existing_path(self, tmp_path: Path) -> None:
-        """init on a path that exists raises Err.ManifestExists with the path."""
+        """init on a path that exists raises error.ManifestExists with the path."""
         db_posix = (db_path := tmp_path / ".scout.db").as_posix()
         Manifest.init(db_path, tmp_path)
-        with pytest.raises(Err.ManifestExists) as exc:
+        with pytest.raises(error.ManifestExists) as exc:
             Manifest.init(db_path, tmp_path)
         assert_err_fields(exc, db_posix, "exists", path=PPP(db_posix))
 
     def test_rejects_missing_repo_parent(self, tmp_path: Path) -> None:
-        """A repo path whose parent is absent raises Err.RepoParentMissing
+        """A repo path whose parent is absent raises error.RepoParentMissing
         naming the path, before any file is created."""
         parent_posix = (db_path := tmp_path / "not-dir" / ".scout.db").parent.as_posix()
-        with pytest.raises(Err.RepoParentMissing) as exc:
+        with pytest.raises(error.RepoParentMissing) as exc:
             Manifest.init(db_path, tmp_path)
         words = ("parent", "missing")
         assert_err_fields(exc, parent_posix, *words, path=PPP(parent_posix))
         assert not db_path.parent.exists()
 
     def test_rejects_file_target(self, tmp_path: Path) -> None:
-        """A target that is a file raises Err.TargetNotDir naming it,
+        """A target that is a file raises error.TargetNotDir naming it,
         before any file is created."""
         (bad := tmp_path / "foobar.bin").write_bytes(b"not-a-dir")
-        with pytest.raises(Err.TargetNotDir) as exc:
+        with pytest.raises(error.TargetNotDir) as exc:
             Manifest.init(tmp_path / ".scout.db", bad)
         bad_posix, words = bad.as_posix(), ("root", "not", "dir")
         assert_err_fields(exc, bad_posix, *words, path=PPP(bad_posix), role="root")
@@ -141,19 +141,19 @@ class TestOpen:
 
     @pytest.mark.parametrize("version", (0, 9999))
     def test_rejects_wrong_schema_version(self, manifest: Manifest, version: int):
-        """A manifest whose schema_version differs raises Err.BadSchemaVersion."""
+        """A manifest whose schema_version differs raises error.BadSchemaVersion."""
         with sql.connect(db_path := manifest.db.path) as conn:
             q = "UPDATE meta SET value = ? WHERE property = 'schema_version';"
             conn.execute(q, (version,))
-        with pytest.raises(Err.BadSchemaVersion) as exc:
+        with pytest.raises(error.BadSchemaVersion) as exc:
             Manifest.open(db_path)
         words = ("schema_version", str(version), db_path.as_posix())
         assert_err_fields(exc, *words, path=PPP(db_path.as_posix()))
 
     def test_rejects_non_manifest(self, tmp_path: Path) -> None:
-        """A sqlite file without meta raises Err.NotAManifest."""
+        """A sqlite file without meta raises error.NotAManifest."""
         sql.connect(bad := tmp_path / "bad.db").execute("CREATE TABLE t (a)")
-        with pytest.raises(Err.NotAManifest) as exc:
+        with pytest.raises(error.NotAManifest) as exc:
             Manifest.open(bad)
         bad_posix = bad.as_posix()
         assert_err_fields(exc, bad_posix, "meta", "table", path=PPP(bad_posix))

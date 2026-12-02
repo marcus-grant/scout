@@ -11,7 +11,7 @@ from pathlib import PurePosixPath as PPP
 
 from b3c32 import code_from_path
 
-import scout.lib.error as Err
+from scout.lib import error
 from scout.lib.models import DEFAULT_BITS, Hash
 
 
@@ -22,7 +22,7 @@ def hash_file(
     *,
     on_progress: Callable[[int], None] | None = None,
     interval_ms: int = 1000,
-) -> Hash | Err.Unreadable:
+) -> Hash | error.Unreadable:
     """Return the b3c32 Hash of the bytes at path at the given width.
     on_progress, when given, is passed to b3c32 and called with the bytes
     processed so far, at most once per interval_ms.
@@ -36,4 +36,4 @@ def hash_file(
         )
     except OSError as e:
         msg = e.strerror or "unreadable"
-        return Err.Unreadable(msg, errno=e.errno, path=rel)
+        return error.Unreadable(msg, errno=e.errno, path=rel)

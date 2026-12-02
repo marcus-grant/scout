@@ -10,7 +10,7 @@ from dataclasses import replace
 from enum import Enum
 from pathlib import PurePosixPath as PPP
 
-import scout.lib.error as Err
+from scout.lib import error
 from scout.lib.models import FileRecord, Hash
 
 
@@ -30,15 +30,15 @@ def hash_record(
     rel: PPP,
     hash_policy: HashingPolicy,
     started: int,
-    hash_path: Callable[[PPP], Hash | Err.Unreadable],
-) -> FileRecord | Err.Unreadable:
+    hash_path: Callable[[PPP], Hash | error.Unreadable],
+) -> FileRecord | error.Unreadable:
     """Return record ready to upsert under hash_policy.
     OFF: record unchanged, with no hash.
     Otherwise: record with hash_path(rel) and hashed = started,
-    or the Err.Unreadable hash_path answered."""
+    or the error.Unreadable hash_path answered."""
     if hash_policy is HashingPolicy.OFF:
         return record
     h = hash_path(rel)
-    if isinstance(h, Err.Unreadable):
+    if isinstance(h, error.Unreadable):
         return h
     return replace(record, hash=h, hashed=started)

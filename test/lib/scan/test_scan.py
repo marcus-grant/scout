@@ -15,8 +15,7 @@ import factory
 import pytest
 from b3c32 import code_from_chunks
 
-import scout.lib.error as Err
-from scout.lib import event
+from scout.lib import error, event
 from scout.lib import scan as mod_scan
 from scout.lib.fs.walk import WalkedDir
 from scout.lib.manifest import Manifest
@@ -56,7 +55,7 @@ def _fake_hash(rel: PPP) -> Hash:
 def _ctx(
     manifest: Manifest,
     hash_policy: HashingPolicy = HashingPolicy.NEEDED,
-    hash_path: Callable[[PPP], Hash | Err.Unreadable] = _fake_hash,
+    hash_path: Callable[[PPP], Hash | error.Unreadable] = _fake_hash,
 ) -> ScanContext:
     """A ScanContext started at 7, hashing with _fake_hash unless hash_path is given."""
     return ScanContext(manifest, 7, hash_policy, hash_path)
@@ -124,8 +123,8 @@ class TestScanFile:
         errno EACCES, and no row is written."""
         st = mk_stat(name="a.txt")
 
-        def unreadable(rel: PPP) -> Err.Unreadable:
-            return Err.Unreadable("Permission denied", path=rel, errno=errno.EACCES)
+        def unreadable(rel: PPP) -> error.Unreadable:
+            return error.Unreadable("Permission denied", path=rel, errno=errno.EACCES)
 
         act = _scan_file(_ctx(manifest, hash_path=unreadable), 0, PPP("."), st, None)
 
@@ -178,11 +177,10 @@ class TestScanDir:
         d = manifest.dirs.upsert(PPP("b"))
         manifest.files.upsert(mk_frec(dir_id=d.id, name="b1.txt"))
         failed = PPP("b/b1.txt")
-        unreadable = Err.Unreadable("Input/output error", path=failed, errno=errno.EIO)
+        unreadable = error.Unreadable("I/O error", path=failed, errno=errno.EIO)
         walked = WalkedDir(PPP("b"), ("c",), (mk_stat(name="b2.txt"),), (unreadable,))
 
         records = list(_scan_dir(_ctx(manifest), walked))
-
         assert not any(isinstance(r, event.RecordGone) for r in records)
         q = "SELECT gone FROM file WHERE name = 'b1.txt';"
         assert _committed(manifest, q) == (None,)
@@ -190,7 +188,7 @@ class TestScanDir:
     def test_listing_errors_are_yielded_last(self, manifest: Manifest) -> None:
         """A WalkedDir for b/c with no files and one Unreadable: dirs.get(b/c)
         exists, the one record yielded is a ReadFailed carrying it."""
-        unreadable = Err.Unreadable("Permission denied", path=PPP("b/c"), errno=13)
+        unreadable = error.Unreadable("Permission denied", path=PPP("b/c"), errno=13)
         walked = WalkedDir(PPP("b/c"), (), (), (unreadable,))
 
         records = list(_scan_dir(_ctx(manifest), walked))
@@ -201,7 +199,7 @@ class TestScanDir:
         """An unlistable b with a file claimed in it: its ReadFailed, then AccessLost."""
         d = manifest.dirs.upsert(PPP("b"))
         manifest.files.upsert(mk_frec(dir_id=d.id, name="old.txt"))
-        err = Err.Unreadable("denied", path=PPP("b"), errno=13)
+        err = error.Unreadable("denied", path=PPP("b"), errno=13)
         walked = WalkedDir(PPP("b"), (), (), (err,), unlistable=True)
 
         records = list(_scan_dir(_ctx(manifest), walked))
@@ -211,7 +209,7 @@ class TestScanDir:
         self, manifest: Manifest
     ) -> None:
         """An unlistable b with nothing claimed under it: only its ReadFailed."""
-        err = Err.Unreadable("denied", path=PPP("b"), errno=13)
+        err = error.Unreadable("denied", path=PPP("b"), errno=13)
         walked = WalkedDir(PPP("b"), (), (), (err,), unlistable=True)
 
         records = list(_scan_dir(_ctx(manifest), walked))
@@ -271,7 +269,7 @@ class TestUpdateFromWalk:
         d = manifest.dirs.upsert(PPP("b"))
         manifest.dirs.upsert(PPP("b/c"))
         manifest.files.upsert(mk_frec(dir_id=d.id, name="b1.txt"))
-        err = Err.Unreadable("Permission denied", path=PPP("b"), errno=errno.EACCES)
+        err = error.Unreadable("Permission denied", path=PPP("b"), errno=errno.EACCES)
         walked = WalkedDir(PPP("b"), (), (), (err,), unlistable=True)
 
         records = list(update_from_walk(_ctx(manifest), [walked]))
@@ -282,7 +280,7 @@ class TestUpdateFromWalk:
         """The root's listing reports b as failed entry over rows b & b/c: no gone."""
         manifest.dirs.upsert(PPP("b"))
         manifest.dirs.upsert(PPP("b/c"))
-        unreadable = Err.Unreadable("I/O error", path=PPP("b"), errno=errno.EIO)
+        unreadable = error.Unreadable("I/O error", path=PPP("b"), errno=errno.EIO)
         walked = WalkedDir(PPP("."), (), (), (unreadable,))
 
         records = list(update_from_walk(_ctx(manifest), [walked]))
@@ -390,6 +388,6 @@ class TestScan:
     def test_missing_exclude_is_refused(self, tree: Tree, manifest: Manifest) -> None:
         """An exclude naming nothing under root raises before a scan row opens."""
         opt = ScanOptions(exclude=frozenset({PPP("nope")}))
-        with pytest.raises(Err.ExcludeMissing, match="nope"):
+        with pytest.raises(error.ExcludeMissing, match="nope"):
             list(scan(manifest, ScanTally(), opt))
         assert _committed(manifest, "SELECT count(*) FROM scan;") == (0,)

@@ -7,7 +7,7 @@ License: AGPL-3.0-or-later
 
 from pathlib import PurePosixPath as PPP
 
-import scout.lib.error as Err
+from scout.lib import error
 from scout.lib.manifest.clause import SqlWhere
 from scout.lib.manifest.repo.db_connector import DBConnector
 from scout.lib.models import DirRecord
@@ -38,9 +38,9 @@ class DirRepo:
 
     @staticmethod
     def _check(path: PPP) -> str:
-        """Return path as text or raise Err.NotUnderRoot if it leaves root."""
+        """Return path as text or raise error.NotUnderRoot if it leaves root."""
         if path.is_absolute() or ".." in path.parts:
-            raise Err.NotUnderRoot(f"not under root: {path}", path=path)
+            raise error.NotUnderRoot(f"not under root: {path}", path=path)
         return str(path)
 
     @staticmethod

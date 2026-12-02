@@ -12,9 +12,9 @@ from pathlib import PurePosixPath as PPP
 import factory
 import pytest
 
-import scout.lib.error as Err
 from scout.cli import event
 from scout.cli.render import Output, porcelain
+from scout.lib import error
 from scout.lib.models import RecordChange
 
 
@@ -85,7 +85,7 @@ class TestPorcelainScan:
         """ScanError(b/c, Unreadable("Permission denied")) renders err
         ("b/c: Permission denied",) and empty out."""
         p, msg = PPP("b/c"), "Permission denied"
-        evt = event.ScanError(p, Err.Unreadable(msg, path=p))
+        evt = event.ScanError(p, error.Unreadable(msg, path=p))
 
         assert porcelain.render(evt) == Output(err=("b/c: Permission denied",))
 

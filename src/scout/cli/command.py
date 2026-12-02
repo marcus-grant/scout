@@ -12,8 +12,8 @@ from typing import Any
 
 import click
 
-import scout.lib.error as Err
 from scout.cli import NAME, VERSION_STR
+from scout.lib import error
 
 ISSUES_URL = "https://github.com/marcus-grant/scout/issues"
 EX_SOFTWARE = 70
@@ -30,13 +30,13 @@ def scout_command(*args: Any, **kw: Any) -> _CMD_DECO:
         def guarded(*a: Any, **k: Any) -> Any:
             try:
                 return fn(*a, **k)
-            except Err.ScoutDomain as e:
+            except error.ScoutDomain as e:
                 click.echo(f"{NAME}: {e}", err=True)
                 raise SystemExit(1)
             except click.ClickException:
                 raise
             except Exception as e:  # noqa: BLE001 everything unknown is rewrapped
-                _report_unknown(Err.ScoutUnknown.wrap(e))
+                _report_unknown(error.ScoutUnknown.wrap(e))
                 raise SystemExit(EX_SOFTWARE)
 
         return click.command(*args, **kw)(guarded)
@@ -44,7 +44,7 @@ def scout_command(*args: Any, **kw: Any) -> _CMD_DECO:
     return decorator
 
 
-def _report_unknown(err: Err.ScoutUnknown) -> None:
+def _report_unknown(err: error.ScoutUnknown) -> None:
     """Print the traceback, the version, and ISSUES_URL to stderr."""
     click.echo("".join(traceback.format_exception(err.__cause__)))
     click.echo(f"{VERSION_STR}: {err}", err=True)
