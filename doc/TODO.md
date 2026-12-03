@@ -29,7 +29,7 @@
 - Errors, repos, transactions, and timestamps:
   - follow the code conventions in `doc/CONTRIBUTE.md`;
     - new failure modes,
-      - get a new `Err` subclass in the PR that introduces them.
+      - get a new `error` subclass in the PR that introduces them.
 - Row ids are local to one manifest.
   - They never appear in output or in cross-manifest comparison;
     - those speak in paths and hashes only.
@@ -56,7 +56,7 @@ into `doc/architecture.md`; this block empties as the sequence lands.
   - producer-prefixed product types (`WalkedDir`);
   - past tense for completed observations and happenings
     (`WalkedDir`, `FileScanned`, `AccessLost`);
-  - `Err.*` names conditions (`Unreadable`), its own family style;
+  - `error.*` names conditions (`Unreadable`), its own family style;
   - event grammars per layer: cli `<Verb><Fact>` (`ScanFile`),
     lib subject + past participle (`FileScanned`);
   - event bases: the lib's is unprefixed `Event`, adapters prefix
@@ -89,26 +89,6 @@ MVP means dogfood-ready: `init`, `scan`, and raw `sqlite3` queries,
 where scan survives terabyte-scale runs and the code can be
 introspected when dogfooding surfaces problems.
 The restructure sections below come first, in order.
-
-### import-convention
-
-A small cleanup PR: every module imports lib and CLI modules by name,
-as `event` already is, so each name shows where it comes from.
-
-- `git checkout -b ref/import-convention`, from `main` after
-  `ft/scan-cli` merges.
-- `import scout.lib.error as Err` becomes `from scout.lib import error`,
-  used as `error.<Name>`.
-  - Before any `sed`, find every local, parameter and field named `error`;
-    a colliding local becomes `err`.
-  - `ReadFailed.error` and `ScanError.error` keep their field names;
-    check how pyright reads a field annotated through the module.
-  - One identifier per commit, previewed with a per-file count.
-- The remaining `import scout.cli.event as events` imports become
-  `from scout.cli import event`; colliding locals become `evt`.
-- `test/lib/scan/test_scan.py` stops rebinding names from `mod_scan`.
-- Doc commit: CONTRIBUTE's error rule and examples follow the new import.
-- Pln commit: delete this section.
 
 ### Stamp v0.1.0
 

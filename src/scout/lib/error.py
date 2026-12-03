@@ -5,7 +5,7 @@ Rules:
 - Every class here is constructible as Cls("message"), like Exception.
 - Names ending in Domain group errors and are meant to be subclassed;
   a domain may add members its children inherit, always optional.
-- Concrete errors carry no Error suffix and read as `except Err.Name`.
+- Concrete errors carry no Error suffix and read as `except error.Name`.
 - ScoutUnknown rewraps what Scout did not predict; build it with wrap.
 - The lib raises; the CLI catches at the subcommand boundary.
 

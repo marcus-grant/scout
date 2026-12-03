@@ -12,8 +12,7 @@ from pathlib import PurePosixPath as PPP
 import pytest
 from b3c32 import code_from_chunks
 
-import scout.lib.error as Err
-from scout.lib import models
+from scout.lib import error, models
 from scout.lib.fs.walk import WalkedDir
 from scout.lib.scan import reconcile
 from scout.lib.scan.hashing import HashingPolicy
@@ -54,7 +53,7 @@ class TestWalkedPathSets:
 
     def test_records_error_paths_as_unreadable(self) -> None:
         """Each error's path is added to unreadable."""
-        err = Err.Unreadable("denied", path=PPP("a/x"), errno=13)
+        err = error.Unreadable("denied", path=PPP("a/x"), errno=13)
         walk_with_error = WalkedDir(PPP("a"), (), (), (err,))
         walked = reconcile.WalkedPathSets()
 
@@ -97,7 +96,7 @@ class TestMissingFiles:
 
     def test_failed_entry_is_not_missing(self) -> None:
         """A record whose entry failed in the WalkedDir is not missing."""
-        errs = (Err.Unreadable("Permission denied", path=PPP("b/a.txt"), errno=13),)
+        errs = (error.Unreadable("Permission denied", path=PPP("b/a.txt"), errno=13),)
         walked = WalkedDir(PPP("b"), (), (), errs)
         records = [models.FileRecord(1, models.FileStat("a.txt", 5, 9))]
         assert reconcile.missing_files(walked, records) == ()

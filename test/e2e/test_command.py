@@ -11,8 +11,8 @@ import click
 import pytest
 from click.testing import CliRunner
 
-import scout.lib.error as Err
 from scout.cli.command import ISSUES_URL, scout_command
+from scout.lib import error
 
 
 def mk_group(fn: Callable[[], None]) -> click.Group:
@@ -27,7 +27,7 @@ def _boom() -> None:
 
 
 def _domain() -> None:
-    raise Err.NotAManifest("foobar")
+    raise error.NotAManifest("foobar")
 
 
 @pytest.mark.e2e
@@ -42,7 +42,7 @@ class TestScoutCommand:
             assert word in result.output, word
 
     def test_domain_error_reports_message_only(self) -> None:
-        """An Err.ScoutDomain exits 1 with its message and no traceback."""
+        """An error.ScoutDomain exits 1 with its message and no traceback."""
         result = CliRunner().invoke(mk_group(_domain), ["boom"])
         assert result.exit_code == 1
         assert "foobar" in result.output

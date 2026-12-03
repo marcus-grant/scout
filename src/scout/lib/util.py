@@ -9,17 +9,17 @@ from collections.abc import Set as AbstractSet
 from pathlib import Path
 from pathlib import PurePosixPath as PPP
 
-import scout.lib.error as Err
+from scout.lib import error
 
 
-def _make_rel_err(path: Path, root: Path) -> Err.NotUnderRoot:
-    """Make the Err.NotUnderRoot error given the path and root used."""
+def _make_rel_err(path: Path, root: Path) -> error.NotUnderRoot:
+    """Make the error.NotUnderRoot error given the path and root used."""
     msg = f"path not under root {root.as_posix()}: {path.as_posix()}"
-    return Err.NotUnderRoot(msg, PPP(path.as_posix()))
+    return error.NotUnderRoot(msg, PPP(path.as_posix()))
 
 
 def to_rel(path: Path | str, root: Path) -> PPP:
-    """Map path to a root-relative PPP; raise Err.NotUnderRoot on escape."""
+    """Map path to a root-relative PPP; raise error.NotUnderRoot on escape."""
     _path = Path(path) if isinstance(path, str) else path
     try:
         rel_str = _path.relative_to(root).as_posix()

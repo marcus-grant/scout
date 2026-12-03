@@ -11,8 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from pathlib import PurePosixPath as PPP
 
-import scout.lib.error as Err
-from scout.lib import event
+from scout.lib import error, event
 from scout.lib.fs.hash import hash_file
 from scout.lib.fs.walk import FileStat, WalkedDir, walk
 from scout.lib.manifest import Manifest
@@ -42,7 +41,7 @@ class ScanContext:
     manifest: Manifest
     started: int
     hash_policy: HashingPolicy
-    hash_path: Callable[[PPP], Hash | Err.Unreadable]
+    hash_path: Callable[[PPP], Hash | error.Unreadable]
 
 
 DEFAULT_OPTIONS = ScanOptions()
@@ -63,7 +62,7 @@ def _scan_file(
     # Build the fresh record, hashed as the policy asks
     fresh = FileRecord(dir_id, stat)
     prepared = hash_record(fresh, rel, ctx.hash_policy, ctx.started, ctx.hash_path)
-    if isinstance(prepared, Err.Unreadable):
+    if isinstance(prepared, error.Unreadable):
         return event.ReadFailed(rel, prepared)
 
     # Write it and tick the manifest in the step that wrote
@@ -139,12 +138,12 @@ def scan(
     for path in opt.exclude:
         if not (root / path).exists(follow_symlinks=False):
             msg = f"exclude path not found under root: {root / path}"
-            raise Err.ExcludeMissing(msg, path=path)
+            raise error.ExcludeMissing(msg, path=path)
 
     # Exclude the manifest's own file when it lives under root
     try:
         exclude = opt.exclude | frozenset({to_rel(manifest.db.path, root)})
-    except Err.NotUnderRoot:
+    except error.NotUnderRoot:
         exclude = opt.exclude
 
     # Open the scan and fix what the run holds

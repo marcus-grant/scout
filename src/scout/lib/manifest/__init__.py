@@ -12,7 +12,7 @@ from pathlib import Path
 from pathlib import PurePosixPath as PPP
 from typing import Self
 
-import scout.lib.error as Err
+from scout.lib import error
 from scout.lib.fs import meta as fs_meta
 from scout.lib.manifest.query import Claimed
 from scout.lib.manifest.repo.db_connector import DBConnector
@@ -85,17 +85,17 @@ class Manifest:
 
     @staticmethod
     def _validate_init(path: Path, root: Path) -> None:
-        """Raise Err.RepoParentMissing, Err.ManifestExists, or Err.TargetNotDir.
+        """Raise error.RepoParentMissing, error.ManifestExists, or error.TargetNotDir.
         if class init method path and root args are invalid"""
         if not path.parent.is_dir():
             msg = f"parent directory missing: {path.parent}"
-            raise Err.RepoParentMissing(msg, path=PPP(path.parent.as_posix()))
+            raise error.RepoParentMissing(msg, path=PPP(path.parent.as_posix()))
         if path.exists():
             msg = f"file already exists: {path}"
-            raise Err.ManifestExists(msg, path=PPP(path.as_posix()))
+            raise error.ManifestExists(msg, path=PPP(path.as_posix()))
         if not root.is_dir():
             msg = f'target "{(role := "root")}" is not a directory: {root}'
-            raise Err.TargetNotDir(msg, path=PPP(root.as_posix()), role=role)
+            raise error.TargetNotDir(msg, path=PPP(root.as_posix()), role=role)
 
     def _write_meta(
         self, root: Path, comment: str | None, detail: Mapping[str, str | None] = {}
@@ -135,5 +135,5 @@ class Manifest:
         if (version := man.meta.schema_version) != cls.SCHEMA_VERSION:
             msg = """schema_version {} at {}, this build reads {}"""
             params = (version, path, cls.SCHEMA_VERSION)
-            raise Err.BadSchemaVersion(msg.format(*params), path=PPP(path.as_posix()))
+            raise error.BadSchemaVersion(msg.format(*params), path=PPP(path.as_posix()))
         return man

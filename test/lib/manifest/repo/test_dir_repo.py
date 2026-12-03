@@ -11,7 +11,7 @@ from pathlib import PurePosixPath as PPP
 import pytest
 from assertion import assert_err_fields
 
-import scout.lib.error as Err
+from scout.lib import error
 from scout.lib.manifest import Manifest
 from scout.lib.manifest.clause import SqlWhere
 from scout.lib.manifest.repo.dir_repo import DirRepo
@@ -59,8 +59,8 @@ class TestAdd:
 
     @pytest.mark.parametrize("bad", [PPP("/a"), PPP("../a"), PPP("a/../../b")])
     def test_rejects_paths_outside_root(self, manifest: Manifest, bad: PPP) -> None:
-        """Absolute paths and paths escaping root raise Err.NotUnderRoot."""
-        with pytest.raises(Err.NotUnderRoot) as exc:
+        """Absolute paths and paths escaping root raise error.NotUnderRoot."""
+        with pytest.raises(error.NotUnderRoot) as exc:
             manifest.dirs.upsert(bad)
         assert_err_fields(exc, bad.as_posix(), "not under root", path=bad)
 

@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from pathlib import PurePosixPath as PPP
 
-import scout.lib.error as Err
+from scout.lib import error
 from scout.lib.models import FileStat
 from scout.lib.util import is_excluded
 
@@ -32,19 +32,19 @@ class WalkedDir:
     path: PPP
     subdirs: tuple[str, ...]
     files: tuple[FileStat, ...]
-    errors: tuple[Err.Unreadable, ...]
+    errors: tuple[error.Unreadable, ...]
     unlistable: bool = False
     excluded: tuple[str, ...] = ()
 
 
-def _unreadable(e: OSError, path: PPP) -> Err.Unreadable:
-    """The Err.Unreadable for path from the OSError that reading it raised:
+def _unreadable(e: OSError, path: PPP) -> error.Unreadable:
+    """The error.Unreadable for path from the OSError that reading it raised:
     strerror as message, or "unreadable" when there is none, and its errno."""
     msg = e.strerror or "unreadable"
-    return Err.Unreadable(msg, path=path, errno=e.errno)
+    return error.Unreadable(msg, path=path, errno=e.errno)
 
 
-def _read_entry(ent: os.DirEntry, rel: PPP) -> str | FileStat | Err.Unreadable | None:
+def _read_entry(ent: os.DirEntry, rel: PPP) -> str | FileStat | error.Unreadable | None:
     """Read one entry: a subdir's name, a file's stat, its error,
     or None for a symlink or an entry that vanished after the listing."""
     try:
@@ -78,7 +78,7 @@ def _read_dir(
         rel,
         tuple(e for e in read if isinstance(e, str)),
         tuple(e for e in read if isinstance(e, FileStat)),
-        tuple(e for e in read if isinstance(e, Err.Unreadable)),
+        tuple(e for e in read if isinstance(e, error.Unreadable)),
         excluded=excluded,
     )
 

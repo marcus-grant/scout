@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from pathlib import PurePosixPath as PPP
 
-import scout.lib.error as Err
+from scout.lib import error
 from scout.lib.models import FileRecord, RecordChange
 
 
@@ -48,7 +48,7 @@ class ScanError(CliEvent):
     """A file or directory the scan could not read."""
 
     path: PPP
-    error: Err.FsDomain
+    error: error.FsDomain
 
 
 @dataclass(frozen=True)

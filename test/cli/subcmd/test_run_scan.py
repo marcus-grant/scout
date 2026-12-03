@@ -15,12 +15,12 @@ import factory
 import pytest
 from click.testing import CliRunner
 
-import scout.lib.error as Err
 from scout.cli import event as cli_event
 from scout.cli import main
 from scout.cli.emit import make_emit
 from scout.cli.progress import OutputSink, ProgressLines
 from scout.cli.subcmd.scan import _translate_event, run_scan
+from scout.lib import error
 from scout.lib import event as lib_event
 from scout.lib.manifest import Manifest
 from scout.lib.models import RecordChange
@@ -61,7 +61,7 @@ class TestTranslateEvent:
 
     def test_read_failed_is_scan_error(self) -> None:
         """ReadFailed becomes ScanError with its path and error."""
-        err = Err.Unreadable("x", p := PPP("a.txt"), errno=70)
+        err = error.Unreadable("x", p := PPP("a.txt"), errno=70)
         assert self.act(lib_event.ReadFailed(p, err)) == cli_event.ScanError(p, err)
 
     def test_access_lost_is_scan_access_lost(self) -> None:

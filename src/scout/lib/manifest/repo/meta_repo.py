@@ -8,7 +8,7 @@ License: AGPL-3.0-or-later
 from collections.abc import Mapping
 from pathlib import PurePosixPath as PPP
 
-import scout.lib.error as Err
+from scout.lib import error
 from scout.lib.manifest.repo.db_connector import DBConnector
 
 
@@ -41,11 +41,11 @@ class MetaRepo:
         self.db.conn.execute(self._UPSERT, (key, value))
 
     def _require(self, key: str) -> str:
-        """Return the stored value for key or raise Err.NotAManifest."""
+        """Return the stored value for key or raise error.NotAManifest."""
         if (value := self._get(key)) is None:
             path = PPP(self.db.path.as_posix())
             msg = f"meta table has no {key} property in {path}"
-            raise Err.NotAManifest(msg, path=path)
+            raise error.NotAManifest(msg, path=path)
         return value
 
     @property

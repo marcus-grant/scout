@@ -8,7 +8,7 @@ License: AGPL-3.0-or-later
 from dataclasses import dataclass
 from pathlib import PurePosixPath as PPP
 
-import scout.lib.error as Err
+from scout.lib import error
 from scout.lib.models import FileRecord, RecordChange
 
 
@@ -46,7 +46,7 @@ class ReadFailed(Event):
     """A path that could not be listed, stated or read, and why."""
 
     path: PPP
-    error: Err.Unreadable
+    error: error.Unreadable
 
 
 @dataclass(frozen=True)

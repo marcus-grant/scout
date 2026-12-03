@@ -10,8 +10,7 @@ from pathlib import PurePosixPath as PPP
 import factory
 import pytest
 
-import scout.lib.error as Err
-from scout.lib import event
+from scout.lib import error, event
 from scout.lib.models import Hash, RecordChange
 from scout.lib.scan.tally import ScanTally, Summary
 
@@ -35,7 +34,7 @@ class TestScanTally:
     def test_gone_and_errors_count(self, tally: ScanTally) -> None:
         """A RecordGone counts as gone; a ReadFailed counts as an error."""
         tally.see(event.RecordGone(PPP("b")))
-        err = Err.Unreadable("denied", path=PPP("c"), errno=13)
+        err = error.Unreadable("denied", path=PPP("c"), errno=13)
         tally.see(event.ReadFailed(PPP("c"), err))
         assert tally.summary(1, 2) == Summary(1, 2, 0, 0, 0, 1, 1)
 

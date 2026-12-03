@@ -12,7 +12,7 @@ from pathlib import PurePosixPath as PPP
 import pytest
 from assertion import assert_err_fields
 
-import scout.lib.error as Err
+from scout.lib import error
 from scout.lib.util import is_excluded, to_rel
 
 
@@ -40,9 +40,9 @@ class TestToRel:
     def test_rejects_escape(
         self, tmp_path: Path, make_bad: Callable[[Path], Path]
     ) -> None:
-        """A path resolving outside root raises Err.NotUnderRoot."""
+        """A path resolving outside root raises error.NotUnderRoot."""
         bad_posix = (bad := make_bad(tmp_path)).as_posix()
-        with pytest.raises(Err.NotUnderRoot) as exc:
+        with pytest.raises(error.NotUnderRoot) as exc:
             to_rel(bad, tmp_path)
         assert_err_fields(exc, bad_posix, path=PPP(bad_posix))
 
