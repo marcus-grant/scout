@@ -88,7 +88,44 @@ into `doc/architecture.md`; this block empties as the sequence lands.
 MVP means dogfood-ready: `init`, `scan`, and raw `sqlite3` queries,
 where scan survives terabyte-scale runs and the code can be
 introspected when dogfooding surfaces problems.
-The restructure sections below come first, in order.
+The sections below land in order, each its own PR.
+
+### unreadable-rows
+
+- Fix: a file that can be stat'ed always gets a row with its current stat;
+  when its contents cannot be read, `hash` and `hashed` are NULL,
+  and `ReadFailed` still reports it.
+  - Today a hashing scan writes no row for a new unreadable file,
+    and keeps the stale stat and hash of a changed one;
+    only `--no-hash` writes the row.
+  - Start from `_scan_file` in `src/scout/lib/scan/__init__.py`
+    and `hash_record` in `src/scout/lib/scan/hashing.py`.
+
+### gone-split
+
+- Fix: the scan summary counts gone files and gone dirs apart.
+  - `GoneSubtree.mark` returns files and dirs separately,
+    `RecordGone` splits into a file event and a dir event (names open),
+    and `Summary` gets two counts.
+  - `test/e2e/test_scan_cli.py` pins the order of the gone lines.
+
+### manifest-id
+
+- `meta.created` (int64 ns) and `meta.id`, written at `init`, never changed.
+  - `id` is b3c32 `hash_b32(b"scout-id\0" + root + b"\0" + created, 120)`,
+    with `root` as stored in UTF-8
+    and `created` as 8 bytes, big-endian, signed.
+- Migration infrastructure, with this as its first step:
+  - `schema_version` goes from 1 to 2;
+  - steps are keyed by the version they upgrade from,
+    each in one transaction that also bumps the version;
+  - `scout migrate -r MANIFEST` runs them;
+    `Manifest.open` still refuses an older version,
+    and `error.BadSchemaVersion` names the command;
+  - the 1 to 2 step sets `created` to `MIN(started)` over `scan`,
+    then `id` as above;
+    a manifest with no scan rows gets 15 random bytes, Crockford32-encoded.
+- Copies of one manifest get the same `id` wherever they are migrated.
 
 ### Stamp v0.1.0
 
@@ -121,7 +158,6 @@ The restructure sections below come first, in order.
   - first move what no doc states yet
     (the naming rules, the manifest operand convention)
     to `doc/architecture.md` or the crucial rules, in the stamp's `Doc:` commit.
-- Pin `b3c32` to the release that ships the streaming API
 
 ## Post-MVP Sequenced
 
