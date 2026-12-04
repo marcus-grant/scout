@@ -81,7 +81,7 @@ class TestScanFile:
         hashed equals started, and files.get finds the row."""
         with manifest:
             st = mk_stat(name="a.txt")
-            result = _scan_file(_ctx(manifest), 0, PPP("."), st, None)
+            [result] = _scan_file(_ctx(manifest), 0, PPP("."), st, None)
 
         assert isinstance(result, event.FileScanned)
         assert manifest.files.get(0, "a.txt") == result.record
@@ -96,8 +96,7 @@ class TestScanFile:
         frec = mk_frec(name="a.txt", hash=h, hashed=3)
         stored = manifest.files.upsert(frec)
 
-        result = _scan_file(_ctx(manifest), 0, PPP("."), st, stored)
-
+        [result] = _scan_file(_ctx(manifest), 0, PPP("."), st, stored)
         assert isinstance(result, event.FileScanned)
         assert result.record == stored
         assert manifest.files.get(0, "a.txt") == stored
@@ -109,7 +108,7 @@ class TestScanFile:
         fmodel = mk_frec(name="a.txt", hash=stale, hashed=3)
         stored = manifest.files.upsert(fmodel)
 
-        act = _scan_file(_ctx(manifest, OFF), 0, PPP("."), st, stored)
+        [act] = _scan_file(_ctx(manifest, OFF), 0, PPP("."), st, stored)
 
         assert isinstance(act, event.FileScanned)
         assert act.record.hash is None
@@ -125,8 +124,7 @@ class TestScanFile:
         def unreadable(rel: PPP) -> error.Unreadable:
             return error.Unreadable("Permission denied", path=rel, errno=errno.EACCES)
 
-        act = _scan_file(_ctx(manifest, hash_path=unreadable), 0, PPP("."), st, None)
-
+        [act] = _scan_file(_ctx(manifest, hash_path=unreadable), 0, PPP("."), st, None)
         assert isinstance(act, event.ReadFailed)
         assert act.path == PPP("a.txt")
         assert act.error.path == act.path
@@ -137,7 +135,7 @@ class TestScanFile:
         """A file marked gone committed on the tick following it."""
 
         def act() -> None:
-            _scan_file(_ctx(manifest), 0, PPP("."), mk_stat(name="a.txt"), None)
+            list(_scan_file(_ctx(manifest), 0, PPP("."), mk_stat(name="a.txt"), None))
 
         assert _ticked(manifest, act, "SELECT count(*) FROM file;") == (1,)
 

@@ -49,7 +49,7 @@ DEFAULT_OPTIONS = ScanOptions()
 
 def _scan_file(
     ctx: ScanContext, dir_id: int, dir_path: PPP, stat: FileStat, row: FileRecord | None
-) -> event.FileScanned | event.ReadFailed:
+) -> Iterator[event.FileScanned | event.ReadFailed]:
     """Bring one file's row current and say what was done;
     a match writes nothing, and an unreadable file writes nothing either."""
     # Decide what the stat proves; a match keeps its row as it is
@@ -57,18 +57,20 @@ def _scan_file(
     change = reconcile.change(stat, row, hash_policy=ctx.hash_policy)
     if change is RecordChange.MATCHED:
         assert row is not None, "MATCHED implies a row"
-        return event.FileScanned(rel, row, change)
+        yield event.FileScanned(rel, row, change)
+        return
 
     # Build the fresh record, hashed as the policy asks
     fresh = FileRecord(dir_id, stat)
     prepared = hash_record(fresh, rel, ctx.hash_policy, ctx.started, ctx.hash_path)
     if isinstance(prepared, error.Unreadable):
-        return event.ReadFailed(rel, prepared)
+        yield event.ReadFailed(rel, prepared)
+        return
 
     # Write it and tick the manifest in the step that wrote
     upserted = ctx.manifest.files.upsert(prepared)
     ctx.manifest.wrote()
-    return event.FileScanned(rel, upserted, change)
+    yield event.FileScanned(rel, upserted, change)
 
 
 def _scan_dir(ctx: ScanContext, walked: WalkedDir) -> Iterator[event.ScanEvent]:
@@ -87,7 +89,7 @@ def _scan_dir(ctx: ScanContext, walked: WalkedDir) -> Iterator[event.ScanEvent]:
     records = ctx.manifest.files.in_dir(d.id)
     by_name = {r.stat.name: r for r in records}
     for st in walked.files:
-        yield _scan_file(ctx, d.id, walked.path, st, by_name.get(st.name))
+        yield from _scan_file(ctx, d.id, walked.path, st, by_name.get(st.name))
 
     # Mark the recorded files the listing no longer has gone
     for name in reconcile.missing_files(walked, records):
