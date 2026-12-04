@@ -51,7 +51,7 @@ def _scan_file(
     ctx: ScanContext, dir_id: int, dir_path: PPP, stat: FileStat, row: FileRecord | None
 ) -> Iterator[event.FileScanned | event.ReadFailed]:
     """Bring one file's row current and say what was done;
-    a match writes nothing, and an unreadable file writes nothing either."""
+    a match writes nothing; an unreadable new or changed file gets no hash."""
     # Decide what the stat proves; a match keeps its row as it is
     rel = dir_path / stat.name
     change = reconcile.change(stat, row, hash_policy=ctx.hash_policy)
@@ -64,6 +64,14 @@ def _scan_file(
     fresh = FileRecord(dir_id, stat)
     prepared = hash_record(fresh, rel, ctx.hash_policy, ctx.started, ctx.hash_path)
     if isinstance(prepared, error.Unreadable):
+        if RecordChange.classify(stat, row) is RecordChange.MATCHED:
+            assert row is not None, "MATCHED implies a row"
+            yield event.FileScanned(rel, row, RecordChange.MATCHED)
+            yield event.ReadFailed(rel, prepared)
+            return
+        upserted = ctx.manifest.files.upsert(fresh)
+        ctx.manifest.wrote()
+        yield event.FileScanned(rel, upserted, change)
         yield event.ReadFailed(rel, prepared)
         return
 

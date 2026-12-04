@@ -7,6 +7,7 @@ Revised: [2026-09-22]
 License: AGPL-3.0-or-later
 """
 
+import os
 import shutil
 import sqlite3 as sql
 import time
@@ -233,6 +234,40 @@ class TestScan:
         assert fourth_run.out == ("excluded b", excluded_matched)
         assert fourth_run.err == ()
         assert _files(db) == third
+
+    @pytest.mark.skipif(
+        os.geteuid() == 0, reason="root reads a mode-000 file, so it is never unreadable"
+    )
+    def test_unreadable_file_gets_row_then_hash(self, tree: Tree) -> None:
+        """Scan with a mode-000 a.txt under -v: the summary counts it added and
+        one error, stderr is one a.txt line, and its row has the stat's size
+        with no hash and hashed. Restore the mode and scan again: stdout is the
+        summary line alone with updated 1, and a.txt now has a hash with hashed
+        equal to the second started."""
+        db = tree.root / ".scout.db"
+        a = PPP("a.txt")
+        _init(tree.root)
+        (tree.root / a).chmod(0o000)
+
+        first_run = _scan(tree.root, "-v")
+
+        assert first_run.out[-1] == "added 4 updated 0 matched 0 gone 0 errors 1"
+        assert len(first_run.err) == 1
+        assert first_run.err[0].startswith("a.txt:")
+        row = _files(db)[a]
+        assert row.size == len(tree.files[a])
+        assert row.hash is None
+        assert row.hashed is None
+        assert _scans(db)[0].files_seen == 4
+
+        (tree.root / a).chmod(0o644)
+
+        second_run = _scan(tree.root)
+
+        assert second_run.out == ("added 0 updated 1 matched 3 gone 0 errors 0",)
+        row = _files(db)[a]
+        assert row.hash is not None
+        assert row.hashed == _scans(db)[1].started
 
     def test_scan_without_manifest_fails(self, tree: Tree) -> None:
         """Scan a tree never initialized: exit 1, empty stdout, one

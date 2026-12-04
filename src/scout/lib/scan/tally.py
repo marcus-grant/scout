@@ -13,8 +13,8 @@ from scout.lib.models import RecordChange
 
 @dataclass(frozen=True)
 class Summary:
-    """What one scan did in total: its window and the count per change,
-    plus the errors met and the rows marked gone."""
+    """A scan's window, its stat'ed files split by change (added, updated, matched),
+    rows marked gone, and errors: failures at any path, stat'ed files included."""
 
     started: int
     finished: int
