@@ -81,7 +81,7 @@ class TestScanFile:
         hashed equals started, and files.get finds the row."""
         with manifest:
             st = mk_stat(name="a.txt")
-            result = _scan_file(_ctx(manifest), 0, PPP("."), st, None)
+            [result] = _scan_file(_ctx(manifest), 0, PPP("."), st, None)
 
         assert isinstance(result, event.FileScanned)
         assert manifest.files.get(0, "a.txt") == result.record
@@ -96,8 +96,7 @@ class TestScanFile:
         frec = mk_frec(name="a.txt", hash=h, hashed=3)
         stored = manifest.files.upsert(frec)
 
-        result = _scan_file(_ctx(manifest), 0, PPP("."), st, stored)
-
+        [result] = _scan_file(_ctx(manifest), 0, PPP("."), st, stored)
         assert isinstance(result, event.FileScanned)
         assert result.record == stored
         assert manifest.files.get(0, "a.txt") == stored
@@ -109,7 +108,7 @@ class TestScanFile:
         fmodel = mk_frec(name="a.txt", hash=stale, hashed=3)
         stored = manifest.files.upsert(fmodel)
 
-        act = _scan_file(_ctx(manifest, OFF), 0, PPP("."), st, stored)
+        [act] = _scan_file(_ctx(manifest, OFF), 0, PPP("."), st, stored)
 
         assert isinstance(act, event.FileScanned)
         assert act.record.hash is None
@@ -117,27 +116,79 @@ class TestScanFile:
         assert act.record.stat.size == st.size
         assert manifest.files.get(0, "a.txt") == act.record
 
-    def test_unreadable_file_returns_error(self, manifest: Manifest) -> None:
-        """hash_file answering Unreadable: a ReadFailed for a.txt returns with
-        errno EACCES, and no row is written."""
-        st = mk_stat(name="a.txt")
+    @pytest.mark.parametrize(
+        ("stored", "expected"),
+        [
+            pytest.param(False, RecordChange.ADDED, id="new"),
+            pytest.param(True, RecordChange.UPDATED, id="changed"),
+        ],
+    )
+    def test_unreadable_new_or_changed_file_gets_hashless_row(
+        self, manifest: Manifest, stored: bool, expected: RecordChange
+    ) -> None:
+        """An unreadable new or changed file gets a row with its stat and a NULL
+        hash, then a ReadFailed."""
+        st = mk_stat(name="a.txt", size=2)
+        row = None
+        if stored:
+            stale = Hash(code_from_chunks([b"old"], DEFAULT_BITS))
+            row = manifest.files.upsert(mk_frec(name="a.txt", hash=stale, hashed=3))
 
         def unreadable(rel: PPP) -> error.Unreadable:
             return error.Unreadable("Permission denied", path=rel, errno=errno.EACCES)
 
-        act = _scan_file(_ctx(manifest, hash_path=unreadable), 0, PPP("."), st, None)
+        ctx = _ctx(manifest, hash_path=unreadable)
+        [scanned, failed] = _scan_file(ctx, 0, PPP("."), st, row)
 
-        assert isinstance(act, event.ReadFailed)
-        assert act.path == PPP("a.txt")
-        assert act.error.path == act.path
-        assert act.error.errno == errno.EACCES
-        assert manifest.files.get(0, "a.txt") is None
+        assert isinstance(scanned, event.FileScanned)
+        assert scanned.change == expected
+        assert scanned.record.hash is None
+        assert scanned.record.hashed is None
+        assert scanned.record.stat == st
+        assert manifest.files.get(0, "a.txt") == scanned.record
+        assert isinstance(failed, event.ReadFailed)
+        assert failed.path == PPP("a.txt")
+        assert failed.error.errno == errno.EACCES
+
+    @pytest.mark.parametrize(
+        ("policy", "old_hash"),
+        [
+            pytest.param(HashingPolicy.NEEDED, False, id="need"),
+            pytest.param(HashingPolicy.ALL, True, id="all"),
+        ],
+    )
+    def test_unreadable_matching_file_keeps_its_row(
+        self, manifest: Manifest, policy: HashingPolicy, old_hash: bool
+    ) -> None:
+        """An unreadable file whose stat matches its row is MATCHED and its row
+        kept, then a ReadFailed."""
+        st = mk_stat(name="a.txt")
+        if old_hash:
+            h = Hash(code_from_chunks([b"old"], DEFAULT_BITS))
+            frec = mk_frec(name="a.txt", hash=h, hashed=3)
+        else:
+            frec = mk_frec(name="a.txt")
+        stored = manifest.files.upsert(frec)
+
+        def unreadable(rel: PPP) -> error.Unreadable:
+            return error.Unreadable("Permission denied", path=rel, errno=errno.EACCES)
+
+        ctx = _ctx(manifest, policy, unreadable)
+        [scanned, failed] = _scan_file(ctx, 0, PPP("."), st, stored)
+
+        assert isinstance(scanned, event.FileScanned)
+        assert scanned.change == RecordChange.MATCHED
+        assert scanned.record == stored
+        assert manifest.files.get(0, "a.txt") == stored
+        assert isinstance(failed, event.ReadFailed)
+        assert failed.path == PPP("a.txt")
+        assert failed.error.errno == errno.EACCES
 
     def test_write_ticks_the_manifest(self, manifest: Manifest) -> None:
         """A file marked gone committed on the tick following it."""
 
         def act() -> None:
-            _scan_file(_ctx(manifest), 0, PPP("."), mk_stat(name="a.txt"), None)
+            list(_scan_file(_ctx(manifest), 0, PPP("."), mk_stat(name="a.txt"), None))
 
         assert _ticked(manifest, act, "SELECT count(*) FROM file;") == (1,)
 
