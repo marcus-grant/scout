@@ -44,12 +44,13 @@ def _scan_access_lost(evt: event.ScanAccessLost) -> Output:
 
 def _scan_finished(evt: event.ScanFinished) -> Output:
     """One out line with every count, in the order added updated matched
-    gone errors, each as word space number, space separated."""
+    gone_files gone_dirs errors, each as word space number, space separated."""
     parts = (
         f"added {evt.added}",
         f"updated {evt.updated}",
         f"matched {evt.matched}",
-        f"gone {evt.gone}",
+        f"gone_files {evt.gone_files}",
+        f"gone_dirs {evt.gone_dirs}",
         f"errors {evt.errors}",
     )
     return Output(out=(" ".join(parts),))

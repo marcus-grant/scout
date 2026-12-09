@@ -66,7 +66,7 @@ class TestMakeEmit:
         sink = RecordingSink()
         emit = make_emit(False, tag, sink)
         emit(event.ScanGone(PPP("b")))
-        emit(event.ScanFinished(1, 2, 0, 0, 0, 0, 0))
+        emit(event.ScanFinished(1, 2, 0, 0, 0, 0, 0, 0))
 
         assert sink.calls == [
             ("write", Output(out=("ScanGone",))),

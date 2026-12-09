@@ -95,9 +95,11 @@ class TestPorcelainScan:
         assert porcelain.render(evt) == Output(err=("b: access lost",))
 
     def test_finished_line(self) -> None:
-        """ScanFinished with counts 4 1 2 3 0 renders out
-        ("added 4 updated 1 matched 2 gone 3 errors 0",)."""
-        evt = event.ScanFinished(1, 2, added=4, updated=1, matched=2, errors=0, gone=3)
-        msg = "added 4 updated 1 matched 2 gone 3 errors 0"
+        """ScanFinished with counts 4 1 2 3 2 1 renders out
+        ("added 4 updated 1 matched 2 gone_files 3 gone_dirs 2 errors 1",)."""
+        evt = event.ScanFinished(
+            1, 2, added=4, updated=1, matched=2, gone_files=3, gone_dirs=2, errors=1
+        )
+        msg = "added 4 updated 1 matched 2 gone_files 3 gone_dirs 2 errors 1"
 
         assert porcelain.render(evt) == Output(out=(msg,))

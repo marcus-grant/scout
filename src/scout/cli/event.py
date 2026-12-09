@@ -67,12 +67,13 @@ class ScanExcluded(CliEvent):
 
 @dataclass(frozen=True)
 class ScanFinished(CliEvent):
-    """A scan ended: its window and the count per outcome, errors, gone."""
+    """A scan ended: its window, the count per outcome, gone by kind, errors."""
 
     started: int
     finished: int
     added: int
     updated: int
     matched: int
+    gone_files: int
+    gone_dirs: int
     errors: int
-    gone: int

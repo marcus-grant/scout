@@ -29,19 +29,22 @@ class TestScanTally:
         for change in RecordChange:
             tally.see(event.FileScanned(PPP("a.txt"), mk_frec(), change))
 
-        assert tally.summary(1, 2) == Summary(1, 2, 1, 1, 1, 0, 0)
+        assert tally.summary(1, 2) == Summary(1, 2, 1, 1, 1, 0, 0, 0)
 
     def test_gone_and_errors_count(self, tally: ScanTally) -> None:
-        """A RecordGone counts as gone; a ReadFailed counts as an error."""
-        tally.see(event.RecordGone(PPP("b"), RecordKind.DIR))
-        err = error.Unreadable("denied", path=PPP("c"), errno=13)
-        tally.see(event.ReadFailed(PPP("c"), err))
-        assert tally.summary(1, 2) == Summary(1, 2, 0, 0, 0, 1, 1)
+        """Gone records count by kind; a ReadFailed counts as an error."""
+        for name in ("a", "b", "c"):
+            tally.see(event.RecordGone(PPP(name), RecordKind.FILE))
+        for name in ("d", "e"):
+            tally.see(event.RecordGone(PPP(name), RecordKind.DIR))
+        err = error.Unreadable("denied", path=PPP("f"), errno=13)
+        tally.see(event.ReadFailed(PPP("f"), err))
+        assert tally.summary(1, 2) == Summary(1, 2, 0, 0, 0, 3, 2, 1)
 
     def test_access_lost_counts_nothing(self, tally: ScanTally) -> None:
         """An AccessLost changes no count."""
         tally.see(event.AccessLost(PPP("b")))
-        assert tally.summary(1, 2) == Summary(1, 2, 0, 0, 0, 0, 0)
+        assert tally.summary(1, 2) == Summary(1, 2, 0, 0, 0, 0, 0, 0)
 
     def test_files_seen_sums_every_change(self, tally: ScanTally) -> None:
         """files_seen is the sum of added, updated and matched."""

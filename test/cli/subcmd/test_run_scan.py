@@ -77,7 +77,7 @@ class TestTranslateEvent:
 
     def test_summary_is_scan_finished(self) -> None:
         """Summary becomes ScanFinished with every count and both timestamps."""
-        args = (1, 2, 3, 4, 5, 6, 7)
+        args = (1, 2, 3, 4, 5, 6, 7, 8)
         assert self.act(Summary(*args)) == cli_event.ScanFinished(*args)
 
     def test_unknown_event_raises(self) -> None:

@@ -122,7 +122,10 @@ class TestScan:
         run = _scan(tree.root, "-v")
 
         assert set(run.out[:-1]) == {f"added {p}" for p in tree.files}
-        assert run.out[-1] == "added 4 updated 0 matched 0 gone 0 errors 0"
+        assert (
+            run.out[-1]
+            == "added 4 updated 0 matched 0 gone_files 0 gone_dirs 0 errors 0"
+        )
         assert run.err == ()
 
         files, dirs, scans = _files(db), _dirs(db), _scans(db)
@@ -154,7 +157,9 @@ class TestScan:
 
         run = _scan(tree.root, "--no-hash")
 
-        assert run.out == ("added 0 updated 1 matched 3 gone 0 errors 0",)
+        assert run.out == (
+            "added 0 updated 1 matched 3 gone_files 0 gone_dirs 0 errors 0",
+        )
         assert run.err == ()
         second = _files(db)
         assert second[changed].hash is None
@@ -167,8 +172,8 @@ class TestScan:
         """Delete the b subtree, lengthen a.txt, add new.txt, scan again:
         stdout is one gone line per swept file then per swept dir, files
         before dirs, then the summary line with added 1 updated 1 matched 0
-        gone 5; the three swept file rows and both swept dir rows have gone
-        set to the second started, a.txt has a new hash and hashed equal to
+        gone_files 3 gone_dirs 2; the three swept file rows and both swept dir rows
+        have gone set to the second started, a.txt has a new hash and hashed equal to
         the second started, new.txt has hashed equal to the second started,
         and d is untouched."""
         db = tree.root / ".scout.db"
@@ -187,7 +192,10 @@ class TestScan:
         assert len(run.out) == 6
         assert set(run.out[:3]) == {f"gone {p}" for p in swept_files}
         assert set(run.out[3:5]) == {f"gone {d}" for d in swept_dirs}
-        assert run.out[5] == "added 1 updated 1 matched 0 gone 5 errors 0"
+        assert (
+            run.out[5]
+            == "added 1 updated 1 matched 0 gone_files 3 gone_dirs 2 errors 0"
+        )
         assert run.err == ()
         second, dirs = _files(db), _dirs(db)
         started = _scans(db)[1].started
@@ -211,7 +219,7 @@ class TestScan:
         _init(tree.root)
         _scan(tree.root)
         first = _files(db)
-        matched = "added 0 updated 0 matched 4 gone 0 errors 0"
+        matched = "added 0 updated 0 matched 4 gone_files 0 gone_dirs 0 errors 0"
 
         second_run = _scan(tree.root)
 
@@ -221,7 +229,9 @@ class TestScan:
 
         third_run = _scan(tree.root, "--rehash", "--progress")
 
-        assert third_run.out == ("added 0 updated 4 matched 0 gone 0 errors 0",)
+        assert third_run.out == (
+            "added 0 updated 4 matched 0 gone_files 0 gone_dirs 0 errors 0",
+        )
         assert third_run.err != ()
         third = _files(db)
         started = _scans(db)[2].started
@@ -230,7 +240,9 @@ class TestScan:
             assert third[path].hashed == started
         fourth_run = _scan(tree.root, "--exclude", "b")
 
-        excluded_matched = "added 0 updated 0 matched 1 gone 0 errors 0"
+        excluded_matched = (
+            "added 0 updated 0 matched 1 gone_files 0 gone_dirs 0 errors 0"
+        )
         assert fourth_run.out == ("excluded b", excluded_matched)
         assert fourth_run.err == ()
         assert _files(db) == third
@@ -251,7 +263,10 @@ class TestScan:
 
         first_run = _scan(tree.root, "-v")
 
-        assert first_run.out[-1] == "added 4 updated 0 matched 0 gone 0 errors 1"
+        assert (
+            first_run.out[-1]
+            == "added 4 updated 0 matched 0 gone_files 0 gone_dirs 0 errors 1"
+        )
         assert len(first_run.err) == 1
         assert first_run.err[0].startswith("a.txt:")
         row = _files(db)[a]
@@ -264,7 +279,9 @@ class TestScan:
 
         second_run = _scan(tree.root)
 
-        assert second_run.out == ("added 0 updated 1 matched 3 gone 0 errors 0",)
+        assert second_run.out == (
+            "added 0 updated 1 matched 3 gone_files 0 gone_dirs 0 errors 0",
+        )
         row = _files(db)[a]
         assert row.hash is not None
         assert row.hashed == _scans(db)[1].started

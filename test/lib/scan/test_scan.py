@@ -388,7 +388,8 @@ class TestScan:
         self, tree: Tree, manifest: Manifest
     ) -> None:
         """Scan, remove b, scan again: RecordGone paths are exactly b/b1.txt,
-        b/b2.txt, b/c/empty.txt, b/c, b; Summary gone 5, matched 1."""
+        b/b2.txt, b/c/empty.txt, b/c, b;
+        Summary gone_files 3, gone_dirs 2, matched 1."""
         list(scan(manifest, ScanTally()))
         shutil.rmtree(tree.root / "b")
 
@@ -399,7 +400,7 @@ class TestScan:
         paths = ("b/b1.txt", "b/b2.txt", "b/c/empty.txt", "b/c", "b")
         expected = {PPP(p) for p in paths}
         assert {r.path for r in records if isinstance(r, event.RecordGone)} == expected
-        assert (summary.gone, summary.matched) == (5, 1)
+        assert (summary.gone_files, summary.gone_dirs, summary.matched) == (3, 2, 1)
 
     def test_options_reach_the_context(self, tree: Tree, manifest: Manifest) -> None:
         """ScanOptions(hash_policy=OFF) leaves every hash null."""
