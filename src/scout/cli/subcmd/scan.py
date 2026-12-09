@@ -35,7 +35,7 @@ def _translate_event(event: lib_event.ScanEvent | Summary) -> CliEvent:
         case lib_event.FileScanned():
             return cli_event.ScanFile(event.path, event.record, event.change)
         case lib_event.RecordGone():
-            return cli_event.ScanGone(event.path)
+            return cli_event.ScanGone(event.path, event.kind)
         case lib_event.ReadFailed():
             return cli_event.ScanError(event.path, event.error)
         case lib_event.AccessLost():

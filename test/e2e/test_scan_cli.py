@@ -170,7 +170,7 @@ class TestScan:
 
     def test_rescan_records_changes(self, tree: Tree) -> None:
         """Delete the b subtree, lengthen a.txt, add new.txt, scan again:
-        stdout is one gone line per swept file then per swept dir, files
+        stdout is one gone line per swept file then per swept dir (ending in /), files
         before dirs, then the summary line with added 1 updated 1 matched 0
         gone_files 3 gone_dirs 2; the three swept file rows and both swept dir rows
         have gone set to the second started, a.txt has a new hash and hashed equal to
@@ -191,7 +191,7 @@ class TestScan:
 
         assert len(run.out) == 6
         assert set(run.out[:3]) == {f"gone {p}" for p in swept_files}
-        assert set(run.out[3:5]) == {f"gone {d}" for d in swept_dirs}
+        assert set(run.out[3:5]) == {f"gone {d}/" for d in swept_dirs}
         assert (
             run.out[5]
             == "added 1 updated 1 matched 0 gone_files 3 gone_dirs 2 errors 0"

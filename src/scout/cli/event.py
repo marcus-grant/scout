@@ -10,7 +10,7 @@ from pathlib import Path
 from pathlib import PurePosixPath as PPP
 
 from scout.lib import error
-from scout.lib.models import FileRecord, RecordChange
+from scout.lib.models import FileRecord, RecordChange, RecordKind
 
 
 @dataclass(frozen=True)
@@ -38,9 +38,10 @@ class ScanFile(CliEvent):
 
 @dataclass(frozen=True)
 class ScanGone(CliEvent):
-    """One row marked gone this scan: its root-relative path."""
+    """One row marked gone this scan: its root-relative path and its kind."""
 
     path: PPP
+    kind: RecordKind
 
 
 @dataclass(frozen=True)

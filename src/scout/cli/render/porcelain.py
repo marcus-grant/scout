@@ -8,6 +8,7 @@ License: AGPL-3.0-or-later
 
 from scout.cli import event
 from scout.cli.render import Output
+from scout.lib.models import RecordKind
 
 
 def _init_done(evt: event.InitDone) -> Output:
@@ -23,8 +24,9 @@ def _scan_file(evt: event.ScanFile) -> Output:
 
 
 def _scan_gone(evt: event.ScanGone) -> Output:
-    """One out line: gone, a space, the path."""
-    return Output(out=(f"gone {evt.path}",))
+    """One out line: gone, a space, the path; a dir path ends in /."""
+    suffix = "/" if evt.kind is RecordKind.DIR else ""
+    return Output(out=(f"gone {evt.path}{suffix}",))
 
 
 def _scan_excluded(evt: event.ScanExcluded) -> Output:

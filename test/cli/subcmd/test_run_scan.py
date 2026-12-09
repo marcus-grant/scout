@@ -55,10 +55,17 @@ class TestTranslateEvent:
         fields = (PPP("a.txt"), record, RecordChange.ADDED)
         assert self.act(lib_event.FileScanned(*fields)) == cli_event.ScanFile(*fields)
 
-    def test_record_gone_is_scan_gone(self) -> None:
-        """RecordGone becomes ScanGone with its path."""
-        gone = lib_event.RecordGone(p := PPP("a.py"), RecordKind.FILE)
-        assert self.act(gone) == cli_event.ScanGone(p)
+    @pytest.mark.parametrize(
+        "kind",
+        [
+            pytest.param(RecordKind.FILE, id="file"),
+            pytest.param(RecordKind.DIR, id="dir"),
+        ],
+    )
+    def test_record_gone_is_scan_gone(self, kind: RecordKind) -> None:
+        """RecordGone becomes ScanGone with its path and kind."""
+        gone = lib_event.RecordGone(p := PPP("a.py"), kind)
+        assert self.act(gone) == cli_event.ScanGone(p, kind)
 
     def test_read_failed_is_scan_error(self) -> None:
         """ReadFailed becomes ScanError with its path and error."""

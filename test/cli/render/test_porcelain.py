@@ -15,7 +15,7 @@ import pytest
 from scout.cli import event
 from scout.cli.render import Output, porcelain
 from scout.lib import error
-from scout.lib.models import RecordChange
+from scout.lib.models import RecordChange, RecordKind
 
 
 class TestPorcelainInitDone:
@@ -73,9 +73,22 @@ class TestPorcelainScan:
         assert porcelain.render(evt).out == ("added b/x.txt",)
         assert porcelain.render(evt).err == ()
 
-    def test_gone_line(self) -> None:
-        """ScanGone(b/x.txt) renders out ("gone b/x.txt",)."""
-        assert porcelain.render(event.ScanGone(PPP("b/x.txt"))).out == ("gone b/x.txt",)
+    @pytest.mark.parametrize(
+        ("evt", "line"),
+        [
+            pytest.param(
+                event.ScanGone(PPP("b/x.txt"), RecordKind.FILE),
+                "gone b/x.txt",
+                id="file",
+            ),
+            pytest.param(
+                event.ScanGone(PPP("b/c"), RecordKind.DIR), "gone b/c/", id="dir"
+            ),
+        ],
+    )
+    def test_gone_line(self, evt: event.ScanGone, line: str) -> None:
+        """A dir path ends in "/", a file path does not."""
+        assert porcelain.render(evt).out == (line,)
 
     def test_excluded_line(self) -> None:
         """ScanExcluded(b/c) renders out ("excluded b/c",)."""
