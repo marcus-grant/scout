@@ -125,7 +125,8 @@ planned.
   a type of its own would carry what the convention leaves to callers:
   - validation, root-relative with no `..`, as `DirRepo._check` does now;
   - resolution against a root to a `Path` for fs actions;
-  - the path functions now in `util` (`to_rel`, `is_excluded`).
+  - the path functions in `util` move onto `Rel`:
+    - `to_rel`, `is_excluded`, and `rebase` from `### grow`.
 - Candidate names: `Rel`, `RelPath`, `RelativePath`; undecided.
 - Sub-class `PurePosixPath` is clean only on Python 3.12 and later,
   through `with_segments`; before that, derived paths lose the subclass.
@@ -180,10 +181,22 @@ planned.
 
 - A possible table: one row per file per scan with its outcome, and
   `UNREADABLE` as a state, which the file table cannot hold.
-- Weighed and declined 2026-09-22: history stays `gone` and `hashed`
-  (scan-FK timestamps); unreachability is reported in the event
-  stream (`AccessLost`), never recorded. Revisit only if dogfooding
-  demands it.
+- Weighed & declined 2026-09-22:
+  - history stays `gone` and `hashed` (scan-FK timestamps);
+    - unreachability is reported in the event stream (`AccessLost`),
+    - never recorded. Revisit only if dogfooding demands it.
+- A copy-operation log was weighed and declined 2026-12-02:
+  - Scout gives identity (`meta.id`) and events as hooks;
+  - provenance belongs to a separate tool.
+- Unreadable files, decided 2026-12-04:
+  - A file that can be stat'ed keeps a row with its current stat.
+  - A failed read on a new or changed file leaves `hash` and `hashed` NULL;
+    - a row whose stat still matches keeps its hash.
+  - NULL hash is the broad signal, shared with `--no-hash` rows.
+  - A clearer signal, if dogfooding needs one, is a schema change:
+    - a column holding the `scan.started` of the last failed read,
+      - as `hashed` and `gone` hold a `scan.started`;
+    - post-MVP, no earlier than after `grow` lands.
 
 ### verb-architecture
 
@@ -269,25 +282,19 @@ planned.
   - Recovery that worked: rerun against the new path;
     the hot journal rolls back on open and committed rows are kept.
 
-### claimed-files
-
-- `Claimed.files(path)`: one join returning claimed file paths under
-  a path, replacing the per-dir `files.in_dir` N+1 in
-  `GoneSubtree.mark`.
-- Repo docstrings say claimed where they say live.
-
 ### sql-layer
 
 - Post-MVP: thin the repos by moving SQL composition out of them.
-  - Repos supply what is inherent to their table: predicates as
-    `SqlWhere` from `where_<relation>` methods, statement heads with
-    one `{}` hole, someday a column tuple.
-  - `clause.py` grows `Statement(sql, params)` and
-    `compose(head, where, *leading)`; queries and services assemble,
-    never write fragments.
+  - Repos supply what is inherent to their table:
+    - predicates as `SqlWhere` from `where_<relation>` methods,
+    - statement heads with one `{}` hole, someday a column tuple.
+  - `clause.py` grows `Statement(sql, params)` and...
+    - `compose(head, where, *leading)`;
+      - queries and services assemble, never write fragments.
   - The `FROM file JOIN dir ... gone IS NULL` tail in `Claimed` is
-    the first shared source; it moves to `clause.py` on its second
-    consumer.
+    the first shared source;
+    - it moves to a `query/` package module on its first consumer outside `Claimed`;
+      - not to `clause.py`, which stays table-agnostic.
 - Held to today: every fragment leaving a repo is a `SqlWhere`; own
   params precede the predicate's; `clause.py` stays table-agnostic.
 
@@ -337,24 +344,37 @@ planned.
     unless a raise site such as `NestedTransaction`'s cannot know it;
   - `PathDomain`: every child concerns a path the user passed in.
 
+### manifest-name
+
+- One name for the manifest file, chosen before `v1.0.0`;
+  - used everywhere: option, default filename, docs, error names;
+  - candidates so far: "manifest", "repo", a scout-themed word.
+- The option's short and long forms follow the name:
+  - `-r`/`--repo` or `-m`/`--manifest`;
+  - `-r` clashes with the recursion convention
+    (`cp`, `rsync`, `grep`), and with `ls -R` beside it.
+
+### rehash-algo
+
+- Changing a manifest's hash algorithm is a rehash, its own subcommand.
+- Distinct from the extra hash columns bullet in `### Undecided`.
+
 ### field-frictions
 
 From draining loose drives into the two NAS with scout-eda (2026-10);
 each is untriaged until a plan picks it up.
 
 - The scan summary counts swept dirs in `gone`:
-  rescans reported 72157 and 78234 gone where only 30128 and 35804
-  were files; the summary should split files from dirs.
-- Unreadable files are recorded inconsistently:
-  the same six root-owned files left a row without a hash on one NAS
-  and no row at all on the other, so gate queries see different things;
-  an unreadable file should always keep a row with an error status.
-- Hash seeding: moving to a wider-rooted manifest rehashed trees
-  already hashed in other manifests; seeding hashes from another
-  manifest by path, size and mtime would turn that into a stat walk.
-  - It overlaps the reroot copy primitive; decide which owns it.
+  - rescans reported 72157 and 78234 gone where only 30128 and 35804 were files;
+    - the summary should split files from dirs.
+- Hash seeding:
+  - moving to a wider-rooted manifest rehashed trees already hashed in other manifests;
+    - seeding hashes from another manifest by path,
+    - size and mtime would turn that into a stat walk.
+  - It overlaps the reroot copy primitive;
+    - decide which owns it.
 - Lookups by hash (`has`, gate queries) want an index on `file.hash`,
-  if the schema has none.
+  - if the schema has none.
 
 ### Undecided
 
@@ -423,3 +443,5 @@ Needs more thought before any of these become tasks.
 - Threaded reads:
   - `DBConnector.reader()` returning a fresh read-only connection per thread;
     - WAL mode at `init`
+- A cwd-relative pathspec form, git's `:/` precedent:
+  - only if tab completion of root-relative paths bites in use.

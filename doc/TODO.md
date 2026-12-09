@@ -90,17 +90,6 @@ where scan survives terabyte-scale runs and the code can be
 introspected when dogfooding surfaces problems.
 The sections below land in order, each its own PR.
 
-### unreadable-rows
-
-- Fix: a file that can be stat'ed always gets a row with its current stat;
-  when its contents cannot be read, `hash` and `hashed` are NULL,
-  and `ReadFailed` still reports it.
-  - Today a hashing scan writes no row for a new unreadable file,
-    and keeps the stale stat and hash of a changed one;
-    only `--no-hash` writes the row.
-  - Start from `_scan_file` in `src/scout/lib/scan/__init__.py`
-    and `hash_record` in `src/scout/lib/scan/hashing.py`.
-
 ### gone-split
 
 - Fix: the scan summary counts gone files and gone dirs apart.
@@ -129,35 +118,57 @@ The sections below land in order, each its own PR.
 
 ### Stamp v0.1.0
 
+MVP means `init`, `scan`, and raw `sqlite3` queries against the manifest.
+The items below are in commit order; the tag comes after the merge.
+
+- Chore: `requires-python` becomes `>=3.13`;
+  - the minimum tracks Debian stable;
+  - `just check` must pass on 3.13.
+- Chore: remove the unused dependencies, then `uv lock`:
+  - `attrs` from `dependencies`;
+  - `pyfakefs` and `pytest-mock` from the dev group;
+  - nothing in `src/` or `test/` uses them.
 - Pin `lib`'s public interface in `test/lib/test_import.py`;
   - the exported names, not just that modules import.
-- Acceptance run on a real disk:
-  - `init`
-  - `scan`
-  - checks from `doc/QA.md`
-  - observations stated in the PR
-- Install run:
-  - `uv tool install` from the GitHub repo on a clean machine;
-    - `scout --version` and `scout init` on a scratch directory
-- Version:
-  - `pyproject.toml` and `cli.VERSION` to `0.1.0`, one source
+- Documentation pass, the stamp's `Doc:` commit:
+  - `doc/usage.md`, one section per subcommand:
+    - linked from `doc/README.md`;
+    - covering `init`, `scan` and `migrate`;
+    - exit codes, including that a scan meeting errors still exits 0;
+    - `scan`'s summary line:
+      - the change counts partition the files stat'ed;
+      - the gone counts stand apart from that partition;
+      - `errors` counts failures at any path, stat'ed files included;
+    - the manifest's tables and columns:
+      - a NULL `hash` means the contents were not read;
+        - `SELECT * FROM file WHERE hash IS NULL AND gone IS NULL;`
+  - `VERIFIED`, named in `doc/architecture.md` and `RecordChange`'s docstring:
+    - the enum on `main` does not have it.
+  - "Subcommand" replaces "verb" for CLI commands in the docs.
+  - CONTRIBUTE gains the operand rule:
+    - a subcommand working in one manifest's tree takes it by `-r`;
+      - its paths are positional;
+    - a subcommand relating manifests takes them positional;
+    - options name paths inside one of several manifests.
+  - What `### Restructure conventions` states that no doc states yet:
+    - the naming rules and the manifest operand convention;
+    - moved to `doc/architecture.md` or the crucial rules.
+- Version: `0.1.0`, with `pyproject.toml` the canonical source:
+  - `cli.VERSION` must agree with it;
+  - at minimum a test reads both and fails on a mismatch;
+  - or `cli.VERSION` reads it through `importlib.metadata`.
 - `CHANGELOG.md` created with the `v0.1.0` entry;
-  - CONTRIBUTE's "no CHANGELOG until MVP tags exist" line updated
-- Tag `v0.1.0` on `main`;
-  - MVP means `init`, `scan`, and raw `sqlite3` queries against the manifest
-- Chore, its own commit before the version bump:
-  `requires-python` becomes `>=3.13`, the minimum tracking Debian stable;
-  `just check` must pass on 3.13.
-- Chore: remove the unused dependencies,
-  `attrs` from `dependencies` and `pyfakefs` and `pytest-mock` from the
-  dev group, then `uv lock`; nothing in `src/` or `test/` uses them.
-- Empty `### Restructure conventions` in `doc/TODO.md`,
-  since the restructure sequence has landed:
-  - delete the lines another doc already states
-    (error placement, promotion, history and `AccessLost`);
-  - first move what no doc states yet
-    (the naming rules, the manifest operand convention)
-    to `doc/architecture.md` or the crucial rules, in the stamp's `Doc:` commit.
+  - CONTRIBUTE's "no CHANGELOG until MVP tags exist" line updated.
+- `Pln:` commit: empty `### Restructure conventions` in `doc/TODO.md`;
+  - delete the lines another doc now states
+    (error placement, promotion, history and `AccessLost`).
+- Acceptance run on a real disk, before the PR text:
+  - `init`, `scan`, and the checks from `doc/QA.md`;
+  - observations stated in the PR.
+- Install run: `uv tool install` from the GitHub repo on a clean machine;
+  - `scout --version` and `scout init` on a scratch directory.
+- After the merge: tag the `Merge:` commit on `main`;
+  - `git tag -a v0.1.0 <merge sha>`, then `git push origin v0.1.0`.
 
 ## Post-MVP Sequenced
 
@@ -176,52 +187,91 @@ a cut in the plan should be made and freeze a path to `v1`.
 But once we're in the post MVP cadence turn this into the main task list.
 And before the `v1` plan emerges naturally.
 
-### Renderer
+### ls-files
 
-- Interface, in `adapter/cli/render/`
-  - `Renderer` protocol: `record(r)` called per record as the lib yields
-    it, `finish()` called once at the end. Nothing else.
-  - Every subcommand takes a `Renderer` as a parameter and never prints
-    directly. Exit codes stay in the subcommand.
-- Selection
-  - One function, `select_renderer(config) -> Renderer`, is the only
-    place a renderer is chosen. For MVP `config` is the parsed CLI args.
-    Later the configuration stack (args, env, config file, `meta`, in
-    precedence order) produces the same `config` and nothing downstream
-    changes.
-  - Shared Click options (`--porcelain` for now; `--json`, `-v` later)
-    declared once and attached to every subcommand.
-- Porcelain (only implementation in MVP)
-  - One record per line, tab-separated, fields in dataclass order, no
-    header, no colour, no alignment. Stable: adding a field appends a
-    column; removing or renaming one is a breaking change.
-  - Error records go to stderr in the same shape, prefixed so they can
-    be filtered.
-- Tests
-  - Porcelain output against fixed records, string comparison.
-  - A collecting fake `Renderer` used by subcommand tests to assert on
-    records rather than on text.
+- `scout ls-files [-r MANIFEST] [PATH...]`.
+  - Paths are root-relative pathspecs, literal for now;
+    - one that matches nothing is an error.
+  - Default record, tab-separated, no header:
+    - `hash`, `size`, `mtime`, `rel_path`;
+    - hash first, path last;
+    - an empty field for a NULL hash;
+    - raw bytes and int64 ns.
+- Shared with `ls`:
+  - `Claimed.files(path) -> Iterator[ClaimedFile]`:
+    - in `src/scout/lib/manifest/query.py`;
+    - the join tail is a constant inside `Claimed`.
+  - `claimed_files(manifest, under)`:
+    - in new `src/scout/lib/claims.py`;
+    - yields `event.RecordClaimed(path, record)`.
 
-### has
+### absent
 
-- `scout has [manifest] [< hashes]`: read hashes from stdin (one per line,
-  or porcelain records whose hash column is used), one query via a temp
-  table join, print found/missing per hash with the path where found.
-  Non-zero exit if any are missing, like `md5sum -c`.
-- Stage role: the filter. Takes any hash-bearing stream and splits it by
-  presence in a manifest. Answers "does this content exist anywhere on
-  the NAS" in batch. The most likely promotion to MVP.
+- `scout absent MANIFEST...`:
+  - reads default records on stdin;
+  - takes the hash from column 1.
+- Prints the records whose hash is in none of the manifests;
+  - a NULL hash counts as absent.
+- Exit 0 only when every input record is present;
+  - zero input records fail;
+  - gate docs say to use `set -o pipefail`.
+- Intake pipeline:
+  - `ls-files -r drive.db | absent nas.db | cut -f4-`;
+  - into `rsync --files-from=-`.
+
+### present
+
+- The same operation as `absent`, printing the present records instead;
+  - the same exit meaning: 0 only when every input record is present.
+- Its own small PR.
+
+### cli-output
+
+- CLI-wide output PR: for every subcommand,
+  - field selection;
+  - NUL-terminated records.
+- Decided here:
+  - the option names;
+  - the default field list and order;
+    - revisiting the `ls-files` default.
+- Carried from the old `### Renderer` section:
+  - one place that chooses a renderer, `select_renderer`;
+  - a shared format option for every subcommand.
+- Also: `-v` is `--version` on the group and `--verbose` on `scan`;
+  - resolve the clash here.
 
 ### ls
 
-- `scout ls [manifest] [prefix] [--gone]`: print live rows from the
-  manifest, optionally under a path prefix (range scan on `dir.path`),
-  optionally only gone rows.
-- First `View`:
-  - `PathView` joining `dir` and `file` into host-path rows;
-    - The `Repo`/`View` convention is in [CONTRIBUTE](CONTRIBUTE.md).
-    - Make sure we carefully exercise the convention here,
-      - for learning opportunities.
-- Stage role: the source. Produces the stream every other verb consumes.
-  `scout ls old.db --gone | scout has nas.db` is the migration check;
-  `scout ls old.db photos/ | scout has nas.db` is the per-directory one.
+- The explorer: the entries directly under a path;
+  - `-R` to recurse;
+  - later, a `du -d` style view.
+- Reuses `### ls-files`' query, event and line.
+- Pathspec completion from the manifest:
+  - through Click's `shell_complete`.
+
+### grow
+
+- `scout grow SRC DEST [--at Q]`.
+  - Q is derived from the two `meta.root` values;
+    - `--at` overrides it.
+  - Refused unless the source root is under the destination root.
+  - `DEST` must exist.
+- Lib: `copy_records(src, dest, from_, at)`;
+  - paths go through `rebase(path, src, dst) -> PPP | None`;
+    - in `src/scout/lib/util.py`.
+- Copies the dir and file records under the subtree, gone ones included;
+  - and only the scan rows they reference, with `files_seen` NULL.
+- Refused if the destination has file rows in Q or dir rows under Q;
+  - the dir row at Q is the attachment point.
+- Scan rows:
+  - one whose `started` exists already is reused;
+  - a set `finished` wins over NULL;
+  - two different set values are refused.
+- `meta` stays the destination's.
+  - `hash_algo` must match.
+  - A wider source hash is trimmed; a narrower one is refused.
+- Shrink, split and merge get their own subcommands later.
+
+### hash-seeding
+
+- After `### grow`, reusing its reader of another manifest.
