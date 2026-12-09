@@ -23,7 +23,7 @@ from scout.cli.subcmd.scan import _translate_event, run_scan
 from scout.lib import error
 from scout.lib import event as lib_event
 from scout.lib.manifest import Manifest
-from scout.lib.models import RecordChange
+from scout.lib.models import RecordChange, RecordKind
 from scout.lib.scan import ScanOptions
 from scout.lib.scan.hashing import HashingPolicy
 from scout.lib.scan.tally import ScanTally, Summary
@@ -57,7 +57,8 @@ class TestTranslateEvent:
 
     def test_record_gone_is_scan_gone(self) -> None:
         """RecordGone becomes ScanGone with its path."""
-        assert self.act(lib_event.RecordGone(p := PPP("a.py"))) == cli_event.ScanGone(p)
+        gone = lib_event.RecordGone(p := PPP("a.py"), RecordKind.FILE)
+        assert self.act(gone) == cli_event.ScanGone(p)
 
     def test_read_failed_is_scan_error(self) -> None:
         """ReadFailed becomes ScanError with its path and error."""
@@ -220,4 +221,3 @@ class TestScanCommand:
 
         assert result.exit_code == 0, result.output
         assert run.call_args.args[0] == Path(".")
-

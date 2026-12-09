@@ -106,3 +106,10 @@ class RecordChange(Enum):
         if record and (fs_stat != record.stat):
             return cls.UPDATED
         return cls.MATCHED
+
+
+class RecordKind(Enum):
+    """Which table a record lives in: a file row or a dir row."""
+
+    FILE = "file"
+    DIR = "dir"

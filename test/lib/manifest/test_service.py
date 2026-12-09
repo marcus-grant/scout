@@ -11,13 +11,14 @@ from pathlib import PurePosixPath as PPP
 from factory import mk_file_record
 
 from scout.lib.manifest import Manifest
+from scout.lib.models import RecordKind
 
 
 class TestGoneSubtree:
     """gone_subtree.mark on a stored subtree with nothing on disk."""
 
     def test_marks_subtree_dirs_and_files(self, manifest: Manifest) -> None:
-        """Returns files before their dir, deepest dirs last; siblings untouched."""
+        """Returns (path, kind) pairs for the subtree; siblings untouched."""
         b, c = manifest.dirs.upsert(PPP("b")), manifest.dirs.upsert(PPP("b/c"))
         manifest.files.upsert(mk_file_record(dir_id=0, name="a"))
         manifest.files.upsert(mk_file_record(dir_id=b.id, name="x"))
@@ -25,7 +26,12 @@ class TestGoneSubtree:
 
         gone = manifest.gone_subtree.mark(PPP("b"), started=7)
 
-        assert set(gone) == {PPP("b"), PPP("b/c"), PPP("b/x"), PPP("b/c/y")}
+        assert set(gone) == {
+            (PPP("b"), RecordKind.DIR),
+            (PPP("b/c"), RecordKind.DIR),
+            (PPP("b/x"), RecordKind.FILE),
+            (PPP("b/c/y"), RecordKind.FILE),
+        }
         with sql.connect(manifest.db.path) as conn:
             dirs = dict(conn.execute("SELECT path, gone FROM dir;").fetchall())
             files = dict(conn.execute("SELECT name, gone FROM file;").fetchall())

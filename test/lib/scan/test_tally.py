@@ -11,7 +11,7 @@ import factory
 import pytest
 
 from scout.lib import error, event
-from scout.lib.models import Hash, RecordChange
+from scout.lib.models import Hash, RecordChange, RecordKind
 from scout.lib.scan.tally import ScanTally, Summary
 
 mk_frec = factory.mk_file_record
@@ -33,7 +33,7 @@ class TestScanTally:
 
     def test_gone_and_errors_count(self, tally: ScanTally) -> None:
         """A RecordGone counts as gone; a ReadFailed counts as an error."""
-        tally.see(event.RecordGone(PPP("b")))
+        tally.see(event.RecordGone(PPP("b"), RecordKind.DIR))
         err = error.Unreadable("denied", path=PPP("c"), errno=13)
         tally.see(event.ReadFailed(PPP("c"), err))
         assert tally.summary(1, 2) == Summary(1, 2, 0, 0, 0, 1, 1)
@@ -48,7 +48,7 @@ class TestScanTally:
         for change in RecordChange:
             tally.see(event.FileScanned(PPP("a.txt"), mk_frec(), change))
 
-        tally.see(event.RecordGone(PPP("b")))
+        tally.see(event.RecordGone(PPP("b"), RecordKind.DIR))
         assert tally.files_seen() == 3
 
     def test_bytes_hashed_counts_hashed_files(self, tally: ScanTally) -> None:

@@ -18,7 +18,7 @@ from b3c32 import code_from_chunks
 from scout.lib import error, event
 from scout.lib.fs.walk import WalkedDir
 from scout.lib.manifest import Manifest
-from scout.lib.models import DEFAULT_BITS, Hash, RecordChange
+from scout.lib.models import DEFAULT_BITS, Hash, RecordChange, RecordKind
 from scout.lib.scan import (
     ScanContext,
     ScanOptions,
@@ -209,7 +209,7 @@ class TestScanDir:
         assert [r.path for r in records] == [PPP("b/b1.txt"), PPP("b/b2.txt")]
 
     def test_missing_name_is_marked_gone(self, manifest: Manifest) -> None:
-        """A stored row absent from WalkedDir yields RecordGone last & is marked gone"""
+        """A row absent from WalkedDir yields RecordGone(FILE) last & is marked gone"""
         d = manifest.dirs.upsert(PPP("b"))
         manifest.files.upsert(mk_frec(dir_id=d.id, name="old.txt"))
         st_b1, st_b2 = mk_stat(name="b1.txt"), mk_stat(name="b2.txt")
@@ -218,7 +218,7 @@ class TestScanDir:
         records = list(_scan_dir(_ctx(manifest), walked))
 
         assert len(records) == 3
-        assert records[-1] == event.RecordGone(PPP("b/old.txt"))
+        assert records[-1] == event.RecordGone(PPP("b/old.txt"), RecordKind.FILE)
         q = "SELECT gone FROM file WHERE name = 'old.txt';"
         assert _committed(manifest, q) == (7,)
 
@@ -346,12 +346,12 @@ class TestUpdateFromWalk:
         assert records_by_path == [PPP("a.txt")]
 
     def test_unwalked_dir_is_marked_gone(self, manifest: Manifest) -> None:
-        """A recorded dir b absent from a walk of the root yields RecordGone for b."""
+        """A recorded dir b missing from a root walk yields RecordGone(DIR) for b."""
         manifest.dirs.upsert(PPP("b"))
         walked = WalkedDir(PPP("."), (), (), ())
 
         records = list(update_from_walk(_ctx(manifest), [walked]))
-        assert records == [event.RecordGone(PPP("b"))]
+        assert records == [event.RecordGone(PPP("b"), RecordKind.DIR)]
 
     def test_gone_subtree_ticks_the_manifest(self, manifest: Manifest) -> None:
         """A dir marked gone by the gone pass is committed on tick that follows it."""
