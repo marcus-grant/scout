@@ -93,56 +93,180 @@ where scan survives terabyte-scale runs and the code can be
 introspected when dogfooding surfaces problems.
 The sections below land in order, each its own PR.
 
+### migrate
+
+- Branch `ft/migrate`; the schema stays at version 1.
+- `Manifest.connect` resolves the path and builds the manifest;
+  - `Manifest.open` is `connect` plus the version check.
+- `error.BadSchemaVersion` is renamed `error.SchemaTooNew`:
+  - a newer manifest: the message says to update Scout;
+  - a version below 1 raises `error.NotAManifest`.
+- `migrate(manifest, steps, current)` in `src/scout/lib/manifest/migrate.py`:
+  - yields `event.SchemaStepped(before, after)` per step;
+  - the target is `len(steps) + 1`;
+  - each step runs in its own `with manifest:`,
+    which also bumps `schema_version`;
+  - refuses a newer version and a version below 1.
+- `STEPS` maps each from-version to its step; empty in this PR.
+  - A step takes `manifest.db` and holds its own SQL as literals.
+  - A step is a deterministic function of the manifest's contents:
+    - no clock, no randomness, no host state.
+- `scout migrate [-r REPO]` emits `MigrateDone(repo, before, after)`:
+  - `migrated <repo> from schema 1 to 2`;
+  - `<repo> already at schema 1`.
+- `script/schema-snapshot REF VERSION` writes `test/fixture/schema/vN.sql`:
+  - `Manifest.init` with `detail={}` at REF, dumped by `sqlite3 .dump`;
+  - `v1.sql` is taken from `main` in this PR;
+  - `factory.mk_manifest_at(version, root)` builds a manifest from it.
+- Unit tests:
+  - `migrate` with fake steps: order, one bump per step,
+    the refusals, an early stop leaving a valid version;
+  - `STEPS` has exactly the keys `1 .. SCHEMA_VERSION - 1`,
+    and `len(STEPS) + 1 == Manifest.SCHEMA_VERSION`;
+  - the chain from `v1.sql` matches `init`'s schema and keeps every row.
+- e2e in `test/e2e/test_migrate.py`:
+  - a current manifest is left alone;
+  - a newer manifest is refused by `migrate` and by `scan`.
+- Commits, in order:
+  - `Ref:` split `connect` out of `open`;
+  - `Ref:` rename `BadSchemaVersion` to `SchemaTooNew`;
+  - `Ft:` refuse newer and unwritten schema versions;
+  - `Tst:` the snapshot script, `v1.sql` and `mk_manifest_at`;
+  - `Ft:` the `migrate` operation;
+  - `Ft:` the `scout migrate` subcommand;
+  - `Doc:` CONTRIBUTE gains:
+    - steps hold their own SQL and take only the `DBConnector`;
+    - steps are deterministic functions of the manifest's contents;
+    - a PR bumping `SCHEMA_VERSION` adds the snapshot of the version
+      it leaves;
+  - `Pln:` closes this section.
+
 ### manifest-id
 
-- `meta.created` (int64 ns) and `meta.id`, written at `init`, never changed.
-  - `id` is b3c32 `hash_b32(b"scout-id\0" + root + b"\0" + created, 120)`,
-    with `root` as stored in UTF-8
-    and `created` as 8 bytes, big-endian, signed.
-- Migration infrastructure, with this as its first step:
-  - `schema_version` goes from 1 to 2;
-  - steps are keyed by the version they upgrade from,
-    each in one transaction that also bumps the version;
-  - `scout migrate -r MANIFEST` runs them;
-    `Manifest.open` still refuses an older version,
-    and `error.BadSchemaVersion` names the command;
-  - the 1 to 2 step sets `created` to `MIN(started)` over `scan`,
-    then `id` as above;
-    a manifest with no scan rows gets 15 random bytes, Crockford32-encoded.
-- Copies of one manifest get the same `id` wherever they are migrated.
+- Branch `fix/manifest-id`, cut from `main` after `### migrate` merges.
+- First commit, `Tst:`: `test/lib/test_models.py` stops using `hash_b32`;
+  - `CODE` comes from `code_from_chunks`;
+  - nothing in `src/` or `test/` uses `hash_b32` afterward.
+- `util.manifest_id(root, created, fs_uuid, nonce=b"")`:
+  - hashes with `code_from_chunks` at `DEFAULT_BITS`;
+  - the frozen layout `scout-id/1`, in this order:
+    - `b"scout-id/1\0"`;
+    - `root` as UTF-8, then `\0`;
+    - `created` as 8 bytes, big-endian, signed;
+    - `fs_uuid` as UTF-8, empty when NULL, then `\0`;
+    - `nonce`.
+  - Its test patches `code_from_chunks` with a recorder:
+    - the joined bytes equal a literal, with and without a nonce;
+    - `bits` is `DEFAULT_BITS`.
+- `MetaRepo` gains read-only `created` and `id`, and `mint_id()`:
+  - reads `time.time_ns()` and `secrets.token_bytes(16)`;
+  - reads its own `root` and `fs_uuid`, writes `created` and `id`;
+  - the only writer of either key outside migration steps;
+  - its tests patch `time.time_ns` and `secrets.token_bytes`.
+- `init` calls `mint_id()` after `root` and the fs detail are written.
+- The stored `meta.id` is authoritative and never recomputed.
+- `SCHEMA_VERSION` becomes 2; `STEPS = {1: _v1_to_v2}`:
+  - `created` is `min(started)` over `scan`, or 0 with no scan rows;
+  - `id` from `root`, `created` and `fs_uuid`, with no nonce,
+    so copies migrated apart get the same `id`;
+  - a plain `INSERT` for both keys, refusing keys already present.
+- `error.SchemaTooOld`: an older manifest;
+  - the message names `scout migrate -r <path>`.
+- `InitDone` and `MigrateDone` gain `id: str`;
+  - their lines end in `, id <ID>`.
+- `scout meta [-r REPO] [KEY]`, read-only:
+  - bare lists every key and value, tab-separated;
+  - `KEY` prints the value alone; an unknown key is an error;
+  - `scout meta id -n/--new` sets `created` to now and mints a new `id`;
+  - events `MetaShown(repo, items)`, `MetaValue(repo, key, value)`,
+    `IdReplaced(repo, old, new)`.
+- e2e:
+  - `test/e2e/test_migrate.py`: a v1 manifest is refused by `scan`,
+    migrates, then scans;
+  - `test/e2e/test_meta.py`: the id reads and renews;
+  - `test/e2e/test_init.py` asserts schema version 2.
+- Acceptance run before the PR text, on copies in a 0700 dir on Odin:
+  - a small and a large real manifest;
+  - before migrating, record with `sqlite3`:
+    - row counts per table;
+    - a digest of path, hash, size and mtime per file;
+    - `min(started)`;
+  - `scan` refuses a v1 copy, its `md5sum` unchanged;
+  - after `migrate`:
+    - counts and digest unchanged;
+    - version 2, `created` equal to `min(started)`;
+    - `id` equal to the printed one;
+  - a copy of the same manifest from another host gets the same `id`;
+  - a rescan changes nothing; a second `migrate` reports it current;
+  - a fresh `init` prints an `id` that `scout meta id` returns;
+  - `scout meta id --new` changes only `created` and `id`.
+- Commits, in order:
+  - `Tst:` drop `hash_b32`;
+  - `Ft:` the ID layout;
+  - `Ft:` `mint_id` in `MetaRepo`;
+  - `Ft:` the ID at `init` and the 1 to 2 step;
+  - `Ft:` report the ID from `init` and `migrate`;
+  - `Ft:` the `scout meta` subcommand;
+  - `Doc:` skipped deliberately; `doc/usage.md` arrives with the stamp;
+  - `Pln:` closes this section.
+- After the merge, the next ops session starts with it:
+  - `scout migrate` on each manifest copy, verified against its old copy;
+  - ops computes no IDs by hand; scout-eda's ID step becomes `migrate`;
+  - the host pins move past c44ac85;
+  - the fresh `@workspace` scans follow.
 
 ### Stamp v0.1.0
 
 MVP means `init`, `scan`, and raw `sqlite3` queries against the manifest.
 The items below are in commit order; the tag comes after the merge.
 
-- Chore: `requires-python` becomes `>=3.13`;
-  - the minimum tracks Debian stable;
-  - `just check` must pass on 3.13.
-- Chore: remove the unused dependencies, then `uv lock`:
+- Before any commit: install Python 3.13 on Odin through uv.
+- `Chr:` move the toolchain to Python 3.13:
+  - `requires-python = ">=3.13"` in `[project]`;
+  - `pythonVersion = "3.13"` in `[tool.pyright]`;
+  - a tracked `.python-version` from `uv python pin 3.13`;
+  - `uv lock`; ruff follows `requires-python` on its own;
+  - the minimum tracks Debian stable; `just check` passes on 3.13.
+- `Chr:` remove the unused dependencies, then `uv lock`:
   - `attrs` from `dependencies`;
   - `pyfakefs` and `pytest-mock` from the dev group;
   - nothing in `src/` or `test/` uses them.
-- Pin `lib`'s public interface in `test/lib/test_import.py`;
-  - the exported names, not just that modules import.
+- `Chr:` remove the stray empty `__init__.py` at the repository root.
+- `Ref:` drop the unbuilt `VERIFIED` claims:
+  - the `VERIFIED` line in `RecordChange`'s docstring;
+  - the `VERIFIED` bullet in `doc/architecture.md`;
+  - ROADMAP's `verify` entry says when it comes back.
+- `Tst:` pin the `scout.lib` names the adapters import,
+  in `test/lib/test_import.py`;
+  - a declared public interface is post-MVP, in ROADMAP.
+- Version `0.1.0`, with `pyproject.toml` the only source:
+  - `cli.VERSION` is `importlib.metadata.version("scout")`.
 - Documentation pass, the stamp's `Doc:` commit:
   - `doc/usage.md`, one section per subcommand:
     - linked from `doc/README.md`;
-    - covering `init`, `scan` and `migrate`;
+    - covering `init`, `scan`, `migrate` and `meta`;
     - exit codes, including that a scan meeting errors still exits 0;
     - `scan`'s summary line:
       - the change counts partition the files stat'ed;
       - the gone counts stand apart from that partition;
       - `errors` counts failures at any path, stat'ed files included;
+    - a scan whose summary has `errors` above zero
+      is not a complete inventory:
+      - its error lines are resolved (permissions fixed, rescanned)
+        before its manifest can clear a delete gate;
+      - unreadable files are visible as rows with a NULL hash;
+      - unlistable dirs and unstatable entries have no row at all;
     - the manifest's tables and columns:
       - a NULL `hash` means the contents were not read;
         - `SELECT * FROM file WHERE hash IS NULL AND gone IS NULL;`
-  - `VERIFIED`, named in `doc/architecture.md` and `RecordChange`'s docstring:
-    - the enum on `main` does not have it.
+      - a stored hash records the contents at `hashed`;
+        - no subcommand re-checks it yet;
+      - `meta.id` identifies copies of one manifest.
   - "Subcommand" replaces "verb" for CLI commands in the docs.
   - CONTRIBUTE gains the operand rule:
     - a subcommand working in one manifest's tree takes it by `-r`;
-      - its paths are positional;
+      - its positionals name its subject:
+        paths under the root, or keys for `meta`;
     - a subcommand relating manifests takes them positional;
     - options name paths inside one of several manifests.
   - CONTRIBUTE gains the directory slash rule from `### Crucial rules`;
@@ -158,11 +282,8 @@ The items below are in commit order; the tag comes after the merge.
   - What `### Restructure conventions` states that no doc states yet:
     - the naming rules and the manifest operand convention;
     - moved to `doc/architecture.md` or the crucial rules.
-- Version: `0.1.0`, with `pyproject.toml` the canonical source:
-  - `cli.VERSION` must agree with it;
-  - at minimum a test reads both and fails on a mismatch;
-  - or `cli.VERSION` reads it through `importlib.metadata`.
 - `CHANGELOG.md` created with the `v0.1.0` entry;
+  - it names the schema version each release writes;
   - CONTRIBUTE's "no CHANGELOG until MVP tags exist" line updated.
 - `Pln:` commit: empty `### Restructure conventions` in `doc/TODO.md`;
   - delete the lines another doc now states
@@ -172,7 +293,7 @@ The items below are in commit order; the tag comes after the merge.
   - observations stated in the PR.
 - Install run: `uv tool install` from the GitHub repo on a clean machine;
   - `scout --version` and `scout init` on a scratch directory.
-- After the merge: tag the `Merge:` commit on `main`;
+- After the merge: tag the `Mrg:` commit on `main`;
   - `git tag -a v0.1.0 <merge sha>`, then `git push origin v0.1.0`.
 
 ## Post-MVP Sequenced

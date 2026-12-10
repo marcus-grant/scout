@@ -13,26 +13,32 @@ planned.
 - Minor bumps for schema or other breaking changes; patch for the rest.
 - `v1.0.0` is the stable API for wide release.
 
-## Reminders
-
-- The moment `schema_version` changes: map each version to the last
-  package version that reads it, and have `Manifest.open` name that
-  release in `BadSchemaVersion`.
-
 ## Unscheduled
 
-### root
+### meta
 
-- `scout root [repo] [new-root]`:
-  - bare prints the stored root;
-    - with an argument rewrites it,
-    - hostname-style get and set.
-- Covers out-of-tree manifests and removable drives.
-  - Also drives that remount at a new path:
-    - plain `mv` moves the file,
-    - `scout root` re-targets it.
-- Distinguish "manifest moved, same tree" from "root re-targeted at a
-  different tree"; the second invalidates stored relative paths.
+- `scout meta [-r REPO] [KEY]` lands read-only in `### manifest-id`,
+  with `scout meta id -n/--new`.
+- Setting values: `scout meta KEY VALUE`, under a per-key policy:
+  flags marking which keys may be set, and how.
+  - `comment`: a plain value;
+    - dropped from `scan`, where one-per-manifest state has no business.
+  - `root`: re-targets the manifest, with serious consequences:
+    - covers out-of-tree manifests and removable drives;
+    - also drives that remount at a new path:
+      plain `mv` moves the file, `scout meta root` re-targets it;
+    - distinguish "manifest moved, same tree"
+      from "root re-targeted at a different tree";
+      the second invalidates stored relative paths.
+  - `id` and `created`: minted only, through `--new`, never set.
+  - Read-only: `schema_version`, `hash_algo`, and the fs detail keys.
+- Lineage across transformations is out of scope for the CLI:
+  - it belongs with the server project, which sees many manifests;
+  - the CLI keeps three facts true for it:
+    - IDs are unique and stored, never recomputed;
+    - a verb producing a new manifest mints a new ID,
+      one changing a manifest in place keeps its ID;
+    - `grow` copies scan rows with their original `started`.
 
 ### ignore
 
@@ -139,12 +145,6 @@ planned.
   a reference to one row;
   - a type of its own if such references multiply, after `Rel`;
   - the kind stays out of `Rel`: a path can name a file, later a dir.
-
-### comment
-
-- `scout comment [repo] [TEXT]`: get-set verb like `scout root`.
-  Bare prints `meta.comment`; with an argument it replaces it.
-  Dropped from `scan`, where one-per-manifest state has no business.
 
 ### rehash-budget
 
@@ -320,6 +320,9 @@ planned.
     prints `could not read fs_model`; a dm node has no `device/` in
     sysfs, the model lives on the underlying disk,
     and LVM and md stacks fail the same way.
+  - Measured 2026-12-10: 0 of the 18 manifests on Odin hold `fs_model`;
+    - `fs_type`, `fs_uuid` and `hostname` are in all 18,
+      `fs_label` in 12.
   - Fix: follow `/sys/block/<name>/slaves/` until a node has none,
     strip the partition suffix (`sda1` to `sda`, `nvme0n1p1` to
     `nvme0n1`, `mmcblk0p1` to `mmcblk0`), then read `device/model`;
@@ -380,6 +383,14 @@ each is untriaged until a plan picks it up.
 - Lookups by hash (`has`, gate queries) want an index on `file.hash`,
   - if the schema has none.
 
+### lib-interface
+
+- `test/lib/test_import.py` pins the `scout.lib` names the adapters
+  import, from the stamp on.
+- That list becomes a declared interface in `src/scout/lib/__init__.py`:
+  - changed deliberately as verbs land;
+  - frozen at the `v1.0.0` cut.
+
 ### Undecided
 
 Needs more thought before any of these become tasks.
@@ -393,6 +404,10 @@ Needs more thought before any of these become tasks.
     - different: a mismatch event and count, the old hash kept,
       since other manifests may hold a good copy under it.
   - Slice the reread over runs, oldest `hashed` first (`### rehash-budget`).
+  - `VERIFIED` was removed before MVP, since nothing could claim it:
+    - from `RecordChange`'s docstring and `doc/architecture.md`;
+    - `verify` reinstates it, as the enum member and both descriptions,
+      once a rehash compares before writing.
 - `diff`:
   - path-exact tree comparison between two manifests
   - coreutils meaning.
