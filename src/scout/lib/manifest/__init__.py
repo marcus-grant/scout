@@ -126,14 +126,19 @@ class Manifest:
         return man
 
     @classmethod
+    def connect(cls, path: Path) -> "Manifest":
+        """Resolve path, a manifest file or the directory holding it, and build it."""
+        if (path := path.resolve()).is_dir():
+            path = path / cls.DEFAULT_NAME
+        return cls(DBConnector(path))
+
+    @classmethod
     def open(cls, path: Path) -> "Manifest":
         """Open an existing manifest, refusing a wrong schema_version."""
-        path = path.resolve()
-        if path.is_dir():
-            path = path / cls.DEFAULT_NAME
-        man = cls(DBConnector(path))
-        if (version := man.meta.schema_version) != cls.SCHEMA_VERSION:
+        version = (man := cls.connect(path)).meta.schema_version
+        if version != cls.SCHEMA_VERSION:
             msg = """schema_version {} at {}, this build reads {}"""
-            params = (version, path, cls.SCHEMA_VERSION)
-            raise error.BadSchemaVersion(msg.format(*params), path=PPP(path.as_posix()))
+            params = (version, man.db.path, cls.SCHEMA_VERSION)
+            man_path = PPP(man.db.path.as_posix())
+            raise error.BadSchemaVersion(msg.format(*params), path=man_path)
         return man

@@ -117,27 +117,54 @@ class TestInit:
             q = "SELECT value FROM meta WHERE property = 'root'"
             assert conn.execute(q).fetchone()[0] == tmp_path.resolve().as_posix()
 
-    def test_open_resolves_relative_path(self, tmp_path: Path, monkeypatch) -> None:
-        """Opened from a relative path, db.path is absolute."""
+
+class TestConnect:
+    """Manifest.connect resolves the path and builds the manifest."""
+
+    def test_resolves_relative_path(self, tmp_path: Path, monkeypatch) -> None:
+        """Connected from a relative path, db.path is absolute."""
         factory.mk_manifest(tmp_path)
         monkeypatch.chdir(tmp_path)
         expected = tmp_path.resolve() / Manifest.DEFAULT_NAME
 
-        assert Manifest.open(Path(".")).db.path == expected
+        assert Manifest.connect(Path(".")).db.path == expected
+
+    def test_accepts_the_root_directory(self, tmp_path: Path) -> None:
+        """After mk_manifest(tmp_path), Manifest.connect(tmp_path) builds
+        tmp_path/.scout.db and its meta.root is tmp_path."""
+        factory.mk_manifest(tmp_path)
+        connected = Manifest.connect(tmp_path)
+        assert connected.db.path == tmp_path / ".scout.db"
+        assert Path(connected.meta.root) == tmp_path.resolve()
+
+    def test_repos_share_db(self, manifest: Manifest) -> None:
+        """meta, scans, dirs, and files hold the same DBConnector."""
+        man = Manifest.connect(manifest.db.path)
+        assert man.meta.db is man.scans.db is man.dirs.db is man.files.db is man.db
+
+    def test_rejects_non_manifest(self, tmp_path: Path) -> None:
+        """A sqlite file without meta raises error.NotAManifest."""
+        sql.connect(bad := tmp_path / "bad.db").execute("CREATE TABLE t (a)")
+        with pytest.raises(error.NotAManifest) as exc:
+            Manifest.connect(bad)
+        bad_posix = bad.as_posix()
+        assert_err_fields(exc, bad_posix, "meta", "table", path=PPP(bad_posix))
+
+    def test_skips_the_version_check(self, manifest: Manifest) -> None:
+        """A manifest at any schema_version is built, unchecked."""
+        with sql.connect(db_path := manifest.db.path) as conn:
+            q = "UPDATE meta SET value = ? WHERE property = 'schema_version';"
+            conn.execute(q, (9999,))
+        assert Manifest.connect(db_path).meta.schema_version == 9999
 
 
 class TestOpen:
-    """Manifest.open returns a manifest whose repos share one db."""
+    """Manifest.open is Manifest.connect plus the schema_version check."""
 
     def test_reads_what_init_wrote(self, manifest: Manifest) -> None:
         """open on an init'd file exposes meta.root equal to the init root."""
         result = Manifest.open(manifest.db.path)
         assert result.meta.root == manifest.meta.root
-
-    def test_repos_share_db(self, manifest: Manifest) -> None:
-        """meta, scans, dirs, and files hold the same DBConnector."""
-        man = Manifest.open(manifest.db.path)
-        assert man.meta.db is man.scans.db is man.dirs.db is man.files.db is man.db
 
     @pytest.mark.parametrize("version", (0, 9999))
     def test_rejects_wrong_schema_version(self, manifest: Manifest, version: int):
@@ -149,22 +176,6 @@ class TestOpen:
             Manifest.open(db_path)
         words = ("schema_version", str(version), db_path.as_posix())
         assert_err_fields(exc, *words, path=PPP(db_path.as_posix()))
-
-    def test_rejects_non_manifest(self, tmp_path: Path) -> None:
-        """A sqlite file without meta raises error.NotAManifest."""
-        sql.connect(bad := tmp_path / "bad.db").execute("CREATE TABLE t (a)")
-        with pytest.raises(error.NotAManifest) as exc:
-            Manifest.open(bad)
-        bad_posix = bad.as_posix()
-        assert_err_fields(exc, bad_posix, "meta", "table", path=PPP(bad_posix))
-
-    def test_open_accepts_the_root_directory(self, tmp_path: Path) -> None:
-        """After mk_manifest(tmp_path), Manifest.open(tmp_path) opens
-        tmp_path/.scout.db and its meta.root is tmp_path."""
-        factory.mk_manifest(tmp_path)
-        opened = Manifest.open(tmp_path)
-        assert opened.db.path == tmp_path / ".scout.db"
-        assert Path(opened.meta.root) == tmp_path.resolve()
 
 
 class TestTransaction:
