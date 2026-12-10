@@ -15,7 +15,7 @@ from scout.lib import error, event
 from scout.lib.fs.hash import hash_file
 from scout.lib.fs.walk import FileStat, WalkedDir, walk
 from scout.lib.manifest import Manifest
-from scout.lib.models import DEFAULT_BITS, FileRecord, Hash, RecordChange
+from scout.lib.models import DEFAULT_BITS, FileRecord, Hash, RecordChange, RecordKind
 from scout.lib.scan import reconcile
 from scout.lib.scan.hashing import HashingPolicy, hash_record
 from scout.lib.scan.tally import ScanTally, Summary
@@ -103,7 +103,7 @@ def _scan_dir(ctx: ScanContext, walked: WalkedDir) -> Iterator[event.ScanEvent]:
     for name in reconcile.missing_files(walked, records):
         ctx.manifest.files.mark_gone_one(d.id, name, ctx.started)
         ctx.manifest.wrote()
-        yield event.RecordGone(walked.path / name)
+        yield event.RecordGone(walked.path / name, RecordKind.FILE)
 
     # Report excluded names the manifest still has rows for, untouched
     for n in walked.excluded:
@@ -130,9 +130,9 @@ def update_from_walk(
     # Determine missing dirs & mark them gone; yield RecordGone for each
     records = ctx.manifest.dirs.descendants(PPP("."))
     for missing in reconcile.missing_dirs(walked_sets, records):
-        for path in ctx.manifest.gone_subtree.mark(missing, ctx.started):
+        for path, kind in ctx.manifest.gone_subtree.mark(missing, ctx.started):
             ctx.manifest.wrote()
-            yield event.RecordGone(path)
+            yield event.RecordGone(path, kind)
 
 
 def scan(

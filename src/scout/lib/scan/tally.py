@@ -8,21 +8,22 @@ License: AGPL-3.0-or-later
 from dataclasses import dataclass
 
 from scout.lib import event
-from scout.lib.models import RecordChange
+from scout.lib.models import RecordChange, RecordKind
 
 
 @dataclass(frozen=True)
 class Summary:
     """A scan's window, its stat'ed files split by change (added, updated, matched),
-    rows marked gone, and errors: failures at any path, stat'ed files included."""
+    gone rows by kind, and errors: failures at any path, stat'ed files included."""
 
     started: int
     finished: int
     added: int
     updated: int
     matched: int
+    gone_files: int
+    gone_dirs: int
     errors: int
-    gone: int
 
 
 class ScanTally:
@@ -32,18 +33,18 @@ class ScanTally:
         """Start every count at zero."""
         self._counts = {enum_member: 0 for enum_member in RecordChange}
         self._errors = 0
-        self._gone = 0
+        self._gone = {enum_member: 0 for enum_member in RecordKind}
         self._bytes_hashed = 0
 
     def see(self, evt: event.Event) -> None:
         """Count one event: FileScanned by its change, and its size in hashed
-        bytes when it was hashed and not matched; RecordGone; ReadFailed."""
+        bytes when it was hashed and not matched; RecordGone by its kind; ReadFailed."""
         if isinstance(evt, event.FileScanned):
             self._counts[evt.change] += 1
             if evt.change is not RecordChange.MATCHED and evt.record.hash is not None:
                 self._bytes_hashed += evt.record.stat.size
         elif isinstance(evt, event.RecordGone):
-            self._gone += 1
+            self._gone[evt.kind] += 1
         elif isinstance(evt, event.ReadFailed):
             self._errors += 1
 
@@ -55,8 +56,9 @@ class ScanTally:
             self._counts[RecordChange.ADDED],
             self._counts[RecordChange.UPDATED],
             self._counts[RecordChange.MATCHED],
+            self._gone[RecordKind.FILE],
+            self._gone[RecordKind.DIR],
             self._errors,
-            self._gone,
         )
 
     def files_seen(self) -> int:

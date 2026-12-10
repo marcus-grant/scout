@@ -135,6 +135,10 @@ planned.
   every path query in field use rebuilds `dir.path || '/' || file.name`;
   a file at the root has `dir.path` of `.`, so the view must special-case
   it or root files read `./name`.
+- A `(path, RecordKind)` pair, as `GoneSubtree.mark` returns, reads as
+  a reference to one row;
+  - a type of its own if such references multiply, after `Rel`;
+  - the kind stays out of `Rel`: a path can name a file, later a dir.
 
 ### comment
 
@@ -382,7 +386,13 @@ Needs more thought before any of these become tasks.
 
 - `verify`:
   - rehash rows whose stats match and report hash mismatches (bit rot).
-  - `md5sum -c` precedent.
+  - `md5sum -c` precedent; exit non-zero on any mismatch.
+  - Compare before writing: today `--rehash` overwrites the old hash,
+    erasing the evidence.
+    - equal: a `VERIFIED` change, only `hashed` moves forward;
+    - different: a mismatch event and count, the old hash kept,
+      since other manifests may hold a good copy under it.
+  - Slice the reread over runs, oldest `hashed` first (`### rehash-budget`).
 - `diff`:
   - path-exact tree comparison between two manifests
   - coreutils meaning.

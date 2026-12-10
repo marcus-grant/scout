@@ -15,6 +15,9 @@
   - Operations must compose with each other in pipelines.
 - Rich is imported only inside the Rich renderer.
   - Porcelain and JSON output must never contain terminal decoration.
+- In output, a path naming a directory ends in `/`;
+  - stored paths never carry it: `dir.path` and every `PPP` stay bare;
+  - the renderer adds it from the record's kind.
 - The manifest schema is versioned via `meta.schema_version`.
   - Schema changes bump the version; unversioned or mismatched manifests are refused.
 - One branch per PR.
@@ -90,14 +93,6 @@ where scan survives terabyte-scale runs and the code can be
 introspected when dogfooding surfaces problems.
 The sections below land in order, each its own PR.
 
-### gone-split
-
-- Fix: the scan summary counts gone files and gone dirs apart.
-  - `GoneSubtree.mark` returns files and dirs separately,
-    `RecordGone` splits into a file event and a dir event (names open),
-    and `Summary` gets two counts.
-  - `test/e2e/test_scan_cli.py` pins the order of the gone lines.
-
 ### manifest-id
 
 - `meta.created` (int64 ns) and `meta.id`, written at `init`, never changed.
@@ -150,6 +145,16 @@ The items below are in commit order; the tag comes after the merge.
       - its paths are positional;
     - a subcommand relating manifests takes them positional;
     - options name paths inside one of several manifests.
+  - CONTRIBUTE gains the directory slash rule from `### Crucial rules`;
+    - its line there is deleted in the same change.
+  - Review `### Crucial rules` against CONTRIBUTE and architecture:
+    - delete the duplicates: stored paths and `PPP`, `Path` at the
+      I/O boundary, one branch per PR, the CONTRIBUTE pointer;
+    - move "a new failure mode gets a new `error` subclass" into
+      CONTRIBUTE's error rules;
+    - check the typed-events rule line by line against `## Output`;
+    - narrow the stdin rule to subcommands that consume records;
+    - decide whether `scan` exits non-zero when it meets errors.
   - What `### Restructure conventions` states that no doc states yet:
     - the naming rules and the manifest operand convention;
     - moved to `doc/architecture.md` or the crucial rules.
@@ -239,6 +244,9 @@ And before the `v1` plan emerges naturally.
   - a shared format option for every subcommand.
 - Also: `-v` is `--version` on the group and `--verbose` on `scan`;
   - resolve the clash here.
+- Apply the directory slash rule to every line still naming a dir bare:
+  - `excluded`, the `access lost` line, an unlistable dir's error line;
+  - `RecordExcluded` and `ReadFailed` gain the kind, as `RecordGone` did.
 
 ### ls
 

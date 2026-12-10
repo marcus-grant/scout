@@ -9,6 +9,7 @@ from pathlib import PurePosixPath as PPP
 
 from scout.lib.manifest.repo.dir_repo import DirRepo
 from scout.lib.manifest.repo.file_repo import FileRepo
+from scout.lib.models import RecordKind
 
 
 class GoneSubtree:
@@ -19,10 +20,10 @@ class GoneSubtree:
         self.dirs = dirs
         self.files = files
 
-    def mark(self, path: PPP, started: int) -> list[PPP]:
+    def mark(self, path: PPP, started: int) -> list[tuple[PPP, RecordKind]]:
         """Mark the present dir at path, every present dir under it,
         and every present file in them gone with started;
-        return their paths: every file first, then every dir, each in path order.
+        return (path, kind) pairs: every file first, then every dir, in path order.
         Empty when path is not stored.
         Writes complete before returning; nothing is committed."""
         if (top := self.dirs.get(path)) is None:
@@ -30,11 +31,12 @@ class GoneSubtree:
 
         # Prepare the loops and returned paths to go through all descendants
         subtree = [top, *self.dirs.descendants(path)]
-        paths: list[PPP] = []
+        paths: list[tuple[PPP, RecordKind]] = []
         for d in subtree:  # For each, collect file paths to append first
-            paths.extend(d.path / f.stat.name for f in self.files.in_dir(d.id))
+            for f in self.files.in_dir(d.id):
+                paths.append((d.path / f.stat.name, RecordKind.FILE))
         for d in subtree:  # Then append the dir path itself
-            paths.append(d.path)
+            paths.append((d.path, RecordKind.DIR))
 
         # Before returning, actually mark both table rows gone with started
         self.files.mark_gone([d.id for d in subtree], started)

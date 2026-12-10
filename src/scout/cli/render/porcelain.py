@@ -8,6 +8,7 @@ License: AGPL-3.0-or-later
 
 from scout.cli import event
 from scout.cli.render import Output
+from scout.lib.models import RecordKind
 
 
 def _init_done(evt: event.InitDone) -> Output:
@@ -23,8 +24,9 @@ def _scan_file(evt: event.ScanFile) -> Output:
 
 
 def _scan_gone(evt: event.ScanGone) -> Output:
-    """One out line: gone, a space, the path."""
-    return Output(out=(f"gone {evt.path}",))
+    """One out line: gone, a space, the path; a dir path ends in /."""
+    suffix = "/" if evt.kind is RecordKind.DIR else ""
+    return Output(out=(f"gone {evt.path}{suffix}",))
 
 
 def _scan_excluded(evt: event.ScanExcluded) -> Output:
@@ -44,12 +46,13 @@ def _scan_access_lost(evt: event.ScanAccessLost) -> Output:
 
 def _scan_finished(evt: event.ScanFinished) -> Output:
     """One out line with every count, in the order added updated matched
-    gone errors, each as word space number, space separated."""
+    gone_files gone_dirs errors, each as word space number, space separated."""
     parts = (
         f"added {evt.added}",
         f"updated {evt.updated}",
         f"matched {evt.matched}",
-        f"gone {evt.gone}",
+        f"gone_files {evt.gone_files}",
+        f"gone_dirs {evt.gone_dirs}",
         f"errors {evt.errors}",
     )
     return Output(out=(" ".join(parts),))

@@ -14,7 +14,7 @@ from scout.cli import event
 from scout.cli.emit import make_emit
 from scout.cli.progress import OutputSink
 from scout.cli.render import Output
-from scout.lib.models import RecordChange
+from scout.lib.models import RecordChange, RecordKind
 
 mk_frec = factory.mk_file_record
 
@@ -65,8 +65,8 @@ class TestMakeEmit:
         followed by a status call."""
         sink = RecordingSink()
         emit = make_emit(False, tag, sink)
-        emit(event.ScanGone(PPP("b")))
-        emit(event.ScanFinished(1, 2, 0, 0, 0, 0, 0))
+        emit(event.ScanGone(PPP("b"), RecordKind.DIR))
+        emit(event.ScanFinished(1, 2, 0, 0, 0, 0, 0, 0))
 
         assert sink.calls == [
             ("write", Output(out=("ScanGone",))),

@@ -23,7 +23,7 @@ from scout.cli.subcmd.scan import _translate_event, run_scan
 from scout.lib import error
 from scout.lib import event as lib_event
 from scout.lib.manifest import Manifest
-from scout.lib.models import RecordChange
+from scout.lib.models import RecordChange, RecordKind
 from scout.lib.scan import ScanOptions
 from scout.lib.scan.hashing import HashingPolicy
 from scout.lib.scan.tally import ScanTally, Summary
@@ -55,9 +55,17 @@ class TestTranslateEvent:
         fields = (PPP("a.txt"), record, RecordChange.ADDED)
         assert self.act(lib_event.FileScanned(*fields)) == cli_event.ScanFile(*fields)
 
-    def test_record_gone_is_scan_gone(self) -> None:
-        """RecordGone becomes ScanGone with its path."""
-        assert self.act(lib_event.RecordGone(p := PPP("a.py"))) == cli_event.ScanGone(p)
+    @pytest.mark.parametrize(
+        "kind",
+        [
+            pytest.param(RecordKind.FILE, id="file"),
+            pytest.param(RecordKind.DIR, id="dir"),
+        ],
+    )
+    def test_record_gone_is_scan_gone(self, kind: RecordKind) -> None:
+        """RecordGone becomes ScanGone with its path and kind."""
+        gone = lib_event.RecordGone(p := PPP("a.py"), kind)
+        assert self.act(gone) == cli_event.ScanGone(p, kind)
 
     def test_read_failed_is_scan_error(self) -> None:
         """ReadFailed becomes ScanError with its path and error."""
@@ -76,7 +84,7 @@ class TestTranslateEvent:
 
     def test_summary_is_scan_finished(self) -> None:
         """Summary becomes ScanFinished with every count and both timestamps."""
-        args = (1, 2, 3, 4, 5, 6, 7)
+        args = (1, 2, 3, 4, 5, 6, 7, 8)
         assert self.act(Summary(*args)) == cli_event.ScanFinished(*args)
 
     def test_unknown_event_raises(self) -> None:
@@ -220,4 +228,3 @@ class TestScanCommand:
 
         assert result.exit_code == 0, result.output
         assert run.call_args.args[0] == Path(".")
-

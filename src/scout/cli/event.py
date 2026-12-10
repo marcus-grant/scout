@@ -10,7 +10,7 @@ from pathlib import Path
 from pathlib import PurePosixPath as PPP
 
 from scout.lib import error
-from scout.lib.models import FileRecord, RecordChange
+from scout.lib.models import FileRecord, RecordChange, RecordKind
 
 
 @dataclass(frozen=True)
@@ -38,9 +38,10 @@ class ScanFile(CliEvent):
 
 @dataclass(frozen=True)
 class ScanGone(CliEvent):
-    """One row marked gone this scan: its root-relative path."""
+    """One row marked gone this scan: its root-relative path and its kind."""
 
     path: PPP
+    kind: RecordKind
 
 
 @dataclass(frozen=True)
@@ -67,12 +68,13 @@ class ScanExcluded(CliEvent):
 
 @dataclass(frozen=True)
 class ScanFinished(CliEvent):
-    """A scan ended: its window and the count per outcome, errors, gone."""
+    """A scan ended: its window, the count per outcome, gone by kind, errors."""
 
     started: int
     finished: int
     added: int
     updated: int
     matched: int
+    gone_files: int
+    gone_dirs: int
     errors: int
-    gone: int
