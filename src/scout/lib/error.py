@@ -49,7 +49,7 @@ class NotAManifest(ManifestDomain):
     """The file exists but is not a Scout manifest."""
 
 
-class BadSchemaVersion(ManifestDomain):
+class SchemaTooNew(ManifestDomain):
     """The manifest's schema_version is not the one this build reads."""
 
 

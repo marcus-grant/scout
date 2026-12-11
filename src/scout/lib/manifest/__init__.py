@@ -140,5 +140,5 @@ class Manifest:
             msg = """schema_version {} at {}, this build reads {}"""
             params = (version, man.db.path, cls.SCHEMA_VERSION)
             man_path = PPP(man.db.path.as_posix())
-            raise error.BadSchemaVersion(msg.format(*params), path=man_path)
+            raise error.SchemaTooNew(msg.format(*params), path=man_path)
         return man
