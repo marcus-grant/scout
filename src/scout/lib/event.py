@@ -57,5 +57,13 @@ class AccessLost(Event):
     path: PPP
 
 
+@dataclass(frozen=True)
+class SchemaStepped(Event):
+    """The manifest moved one schema version, before to after."""
+
+    before: int
+    after: int
+
+
 # Every event a scan yields before its Summary, and the tally sees each one.
 ScanEvent = FileScanned | RecordGone | RecordExcluded | ReadFailed | AccessLost
