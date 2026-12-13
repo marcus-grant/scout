@@ -166,15 +166,15 @@ class TestOpen:
         result = Manifest.open(manifest.db.path)
         assert result.meta.root == manifest.meta.root
 
-    @pytest.mark.parametrize("version", (0, 9999))
-    def test_rejects_wrong_schema_version(self, manifest: Manifest, version: int):
-        """A manifest whose schema_version differs raises error.SchemaTooNew."""
+    def test_rejects_newer_schema_version(self, manifest: Manifest) -> None:
+        """A newer manifest is refused through check_schema_version."""
+        version = 9999
         with sql.connect(db_path := manifest.db.path) as conn:
             q = "UPDATE meta SET value = ? WHERE property = 'schema_version';"
             conn.execute(q, (version,))
         with pytest.raises(error.SchemaTooNew) as exc:
             Manifest.open(db_path)
-        words = ("schema_version", str(version), db_path.as_posix())
+        words = ("schema_version", str(version), db_path.as_posix(), "update scout")
         assert_err_fields(exc, *words, path=PPP(db_path.as_posix()))
 
 

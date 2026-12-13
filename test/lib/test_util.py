@@ -13,7 +13,7 @@ import pytest
 from assertion import assert_err_fields
 
 from scout.lib import error
-from scout.lib.util import is_excluded, to_rel
+from scout.lib.util import check_schema_version, is_excluded, to_rel
 
 
 class TestToRel:
@@ -66,3 +66,30 @@ class TestIsExcluded:
         """With b excluded, ba and a.txt are not."""
         assert not is_excluded(PPP("ba"), frozenset({PPP("b")}))
         assert not is_excluded(PPP("a.txt"), frozenset({PPP("b")}))
+
+
+class TestCheckSchemaVersion:
+    """check_schema_version refuses versions Scout never wrote or cannot read."""
+
+    @pytest.mark.parametrize("version", (0, -1))
+    def test_rejects_below_one(self, version: int) -> None:
+        """A version below 1 raises error.NotAManifest."""
+        path = PPP("/m/.scout.db")
+        with pytest.raises(error.NotAManifest) as exc:
+            check_schema_version(version, 1, path)
+        words = ("schema_version", str(version), "/m/.scout.db")
+        assert_err_fields(exc, *words, path=path)
+
+    def test_rejects_above_current(self) -> None:
+        """A version above current raises error.SchemaTooNew
+        telling the user to update Scout."""
+        path = PPP("/m/.scout.db")
+        with pytest.raises(error.SchemaTooNew) as exc:
+            check_schema_version(3, 2, path)
+        words = ("schema_version", "3", "/m/.scout.db", "update scout")
+        assert_err_fields(exc, *words, path=path)
+
+    @pytest.mark.parametrize("version", (1, 2))
+    def test_accepts_one_through_current(self, version: int) -> None:
+        """A version from 1 to current returns without raising."""
+        assert check_schema_version(version, 2, PPP("/m/.scout.db")) is None

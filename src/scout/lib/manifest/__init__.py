@@ -21,6 +21,7 @@ from scout.lib.manifest.repo.file_repo import FileRepo
 from scout.lib.manifest.repo.meta_repo import MetaRepo
 from scout.lib.manifest.repo.scan_repo import ScanRepo
 from scout.lib.manifest.service import GoneSubtree
+from scout.lib.util import check_schema_version
 
 
 class Manifest:
@@ -134,11 +135,8 @@ class Manifest:
 
     @classmethod
     def open(cls, path: Path) -> "Manifest":
-        """Open an existing manifest, refusing a wrong schema_version."""
-        version = (man := cls.connect(path)).meta.schema_version
-        if version != cls.SCHEMA_VERSION:
-            msg = """schema_version {} at {}, this build reads {}"""
-            params = (version, man.db.path, cls.SCHEMA_VERSION)
-            man_path = PPP(man.db.path.as_posix())
-            raise error.SchemaTooNew(msg.format(*params), path=man_path)
+        """Connect to a manifest & refuse a schema_version this build can't read."""
+        man = cls.connect(path)
+        man_path = PPP(man.db.path.as_posix())
+        check_schema_version(man.meta.schema_version, cls.SCHEMA_VERSION, man_path)
         return man
