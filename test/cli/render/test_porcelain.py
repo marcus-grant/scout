@@ -62,6 +62,22 @@ class TestPorcelainInitDone:
             porcelain.render(object())  # type: ignore[arg-type]
 
 
+class TestPorcelainMigrateDone:
+    """porcelain turns MigrateDone into one result line."""
+
+    def test_stepped_wording(self) -> None:
+        """The exact migrated line, fully literal, pinned once."""
+        out = porcelain.render(event.MigrateDone(Path("/data/.scout.db"), 1, 2))
+        assert out.out == ("migrated /data/.scout.db from schema 1 to 2",)
+        assert out.err == ()
+
+    def test_current_wording(self) -> None:
+        """The exact already-at line, fully literal, pinned once."""
+        out = porcelain.render(event.MigrateDone(Path("/data/.scout.db"), 1, 1))
+        assert out.out == ("/data/.scout.db already at schema 1",)
+        assert out.err == ()
+
+
 class TestPorcelainScan:
     """Exact porcelain lines for the five scan events, pinned once each."""
 

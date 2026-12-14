@@ -18,7 +18,7 @@ HIERARCHY: dict[type[error.ScoutDomain], type[error.ScoutDomain]] = {
     error.ScoutUnknown: error.ScoutDomain,
     error.ManifestDomain: error.ScoutDomain,
     error.NotAManifest: error.ManifestDomain,
-    error.BadSchemaVersion: error.ManifestDomain,
+    error.SchemaTooNew: error.ManifestDomain,
     error.ManifestExists: error.ManifestDomain,
     error.NoManifest: error.ManifestDomain,
     error.NestedTransaction: error.ManifestDomain,

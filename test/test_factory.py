@@ -140,3 +140,22 @@ class TestMkManifest:
             q = """SELECT count(*) FROM meta WHERE property IN
                 ('fs_type', 'fs_uuid', 'fs_label', 'fs_model', 'hostname');"""
             assert conn.execute(q).fetchone()[0] == 0
+
+
+class TestMkManifestAt:
+    """mk_manifest_at builds an older-schema manifest from its snapshot."""
+
+    def test_meta_names_version_and_root(self, tmp_path: Path) -> None:
+        """The v1 snapshot's meta holds schema_version 1
+        and root rewritten to the given root."""
+        factory.mk_manifest_at(1, tmp_path)
+        with sql.connect(tmp_path / ".scout.db") as conn:
+            q = """SELECT property, value FROM meta
+                WHERE property IN ('root', 'schema_version') ORDER BY property;"""
+            expect = [("root", tmp_path.resolve().as_posix()), ("schema_version", "1")]
+            assert conn.execute(q).fetchall() == expect
+
+    def test_returns_the_built_manifest(self, tmp_path: Path) -> None:
+        """The returned manifest is the file at root / .scout.db."""
+        man = factory.mk_manifest_at(1, tmp_path)
+        assert man.db.path == tmp_path / ".scout.db"

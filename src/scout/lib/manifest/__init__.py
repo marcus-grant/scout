@@ -21,6 +21,7 @@ from scout.lib.manifest.repo.file_repo import FileRepo
 from scout.lib.manifest.repo.meta_repo import MetaRepo
 from scout.lib.manifest.repo.scan_repo import ScanRepo
 from scout.lib.manifest.service import GoneSubtree
+from scout.lib.util import check_schema_version
 
 
 class Manifest:
@@ -126,14 +127,16 @@ class Manifest:
         return man
 
     @classmethod
-    def open(cls, path: Path) -> "Manifest":
-        """Open an existing manifest, refusing a wrong schema_version."""
-        path = path.resolve()
-        if path.is_dir():
+    def connect(cls, path: Path) -> "Manifest":
+        """Resolve path, a manifest file or the directory holding it, and build it."""
+        if (path := path.resolve()).is_dir():
             path = path / cls.DEFAULT_NAME
-        man = cls(DBConnector(path))
-        if (version := man.meta.schema_version) != cls.SCHEMA_VERSION:
-            msg = """schema_version {} at {}, this build reads {}"""
-            params = (version, path, cls.SCHEMA_VERSION)
-            raise error.BadSchemaVersion(msg.format(*params), path=PPP(path.as_posix()))
+        return cls(DBConnector(path))
+
+    @classmethod
+    def open(cls, path: Path) -> "Manifest":
+        """Connect to a manifest & refuse a schema_version this build can't read."""
+        man = cls.connect(path)
+        man_path = PPP(man.db.path.as_posix())
+        check_schema_version(man.meta.schema_version, cls.SCHEMA_VERSION, man_path)
         return man

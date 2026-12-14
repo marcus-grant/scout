@@ -18,6 +18,13 @@ def _init_done(evt: event.InitDone) -> Output:
     return Output(out=(success,), err=tuple(missing))
 
 
+def _migrate_done(evt: event.MigrateDone) -> Output:
+    """One line: migrated from before to after, or already at after."""
+    if evt.before == evt.after:
+        return Output(out=(f"{evt.repo} already at schema {evt.after}",))
+    return Output(out=(f"migrated {evt.repo} from schema {evt.before} to {evt.after}",))
+
+
 def _scan_file(evt: event.ScanFile) -> Output:
     """One out line: the outcome word, a space, the path."""
     return Output(out=(f"{evt.change.value} {evt.path}",))
@@ -75,4 +82,6 @@ def render(evt: event.CliEvent) -> Output:
             return _scan_access_lost(evt)
         case event.ScanFinished():
             return _scan_finished(evt)
+        case event.MigrateDone():
+            return _migrate_done(evt)
     raise TypeError(f"porcelain renderer has no handler for event: {type(evt)}")

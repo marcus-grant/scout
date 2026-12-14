@@ -93,54 +93,6 @@ where scan survives terabyte-scale runs and the code can be
 introspected when dogfooding surfaces problems.
 The sections below land in order, each its own PR.
 
-### migrate
-
-- Branch `ft/migrate`; the schema stays at version 1.
-- `Manifest.connect` resolves the path and builds the manifest;
-  - `Manifest.open` is `connect` plus the version check.
-- `error.BadSchemaVersion` is renamed `error.SchemaTooNew`:
-  - a newer manifest: the message says to update Scout;
-  - a version below 1 raises `error.NotAManifest`.
-- `migrate(manifest, steps, current)` in `src/scout/lib/manifest/migrate.py`:
-  - yields `event.SchemaStepped(before, after)` per step;
-  - the target is `len(steps) + 1`;
-  - each step runs in its own `with manifest:`,
-    which also bumps `schema_version`;
-  - refuses a newer version and a version below 1.
-- `STEPS` maps each from-version to its step; empty in this PR.
-  - A step takes `manifest.db` and holds its own SQL as literals.
-  - A step is a deterministic function of the manifest's contents:
-    - no clock, no randomness, no host state.
-- `scout migrate [-r REPO]` emits `MigrateDone(repo, before, after)`:
-  - `migrated <repo> from schema 1 to 2`;
-  - `<repo> already at schema 1`.
-- `script/schema-snapshot REF VERSION` writes `test/fixture/schema/vN.sql`:
-  - `Manifest.init` with `detail={}` at REF, dumped by `sqlite3 .dump`;
-  - `v1.sql` is taken from `main` in this PR;
-  - `factory.mk_manifest_at(version, root)` builds a manifest from it.
-- Unit tests:
-  - `migrate` with fake steps: order, one bump per step,
-    the refusals, an early stop leaving a valid version;
-  - `STEPS` has exactly the keys `1 .. SCHEMA_VERSION - 1`,
-    and `len(STEPS) + 1 == Manifest.SCHEMA_VERSION`;
-  - the chain from `v1.sql` matches `init`'s schema and keeps every row.
-- e2e in `test/e2e/test_migrate.py`:
-  - a current manifest is left alone;
-  - a newer manifest is refused by `migrate` and by `scan`.
-- Commits, in order:
-  - `Ref:` split `connect` out of `open`;
-  - `Ref:` rename `BadSchemaVersion` to `SchemaTooNew`;
-  - `Ft:` refuse newer and unwritten schema versions;
-  - `Tst:` the snapshot script, `v1.sql` and `mk_manifest_at`;
-  - `Ft:` the `migrate` operation;
-  - `Ft:` the `scout migrate` subcommand;
-  - `Doc:` CONTRIBUTE gains:
-    - steps hold their own SQL and take only the `DBConnector`;
-    - steps are deterministic functions of the manifest's contents;
-    - a PR bumping `SCHEMA_VERSION` adds the snapshot of the version
-      it leaves;
-  - `Pln:` closes this section.
-
 ### manifest-id
 
 - Branch `fix/manifest-id`, cut from `main` after `### migrate` merges.
@@ -171,9 +123,15 @@ The sections below land in order, each its own PR.
     so copies migrated apart get the same `id`;
   - a plain `INSERT` for both keys, refusing keys already present.
 - `error.SchemaTooOld`: an older manifest;
-  - the message names `scout migrate -r <path>`.
+  - the message names `scout migrate -r <path>`;
+  - `Manifest.open` raises it after `util.check_schema_version`;
+    - `migrate` never does: older versions are its input.
 - `InitDone` and `MigrateDone` gain `id: str`;
   - their lines end in `, id <ID>`.
+- `scout migrate` prints a line per step, from `SchemaStepped`:
+  - its event and wording are planned before this branch's first `Ft:`;
+  - `run_migrate` emits it from the loop that drains `migrate`;
+  - the e2e v1 migration exercises it, with `run_migrate`'s stepping path.
 - `scout meta [-r REPO] [KEY]`, read-only:
   - bare lists every key and value, tab-separated;
   - `KEY` prints the value alone; an unknown key is an error;

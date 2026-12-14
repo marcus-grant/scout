@@ -391,6 +391,24 @@ each is untriaged until a plan picks it up.
   - changed deliberately as verbs land;
   - frozen at the `v1.0.0` cut.
 
+### repo-imports
+
+- `Manifest` imports each repo class by name from its own module.
+- `scout.lib.manifest.repo` could be imported as one package instead,
+  - used as `repo.MetaRepo`, the package choosing what it exposes;
+  - CONTRIBUTE's import rule covers only catalogue modules,
+    - so it would gain a line for packages like this one.
+
+### bump-helper
+
+- A schema bump and a release stamp are multi-step procedures,
+  - kept by hand until each has run once:
+    - a schema bump per CONTRIBUTE's Schema changes;
+    - a release per the steps the v0.1.0 stamp follows.
+- A `script/` helper could run the mechanical steps,
+  - and refuse when one is missing,
+    - such as a bump without the snapshot of the version it leaves.
+
 ### Undecided
 
 Needs more thought before any of these become tasks.

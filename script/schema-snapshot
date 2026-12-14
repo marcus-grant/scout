@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# script/schema-snapshot
+# Dump the empty manifest Scout at REF writes, as test/fixture/schema/vVERSION.sql.
+set -euo pipefail
+
+if [ "$#" -ne 2 ]; then
+    echo "usage: script/schema-snapshot REF VERSION" >&2
+    exit 1
+fi
+ref=$1
+version=$2
+
+top=$(git rev-parse --show-toplevel)
+tmp=$(mktemp -d)
+cleanup() {
+    git -C "$top" worktree remove --force "$tmp/wt" 2>/dev/null || true
+    rm -rf "$tmp"
+}
+trap cleanup EXIT
+
+git -C "$top" worktree add --quiet --detach "$tmp/wt" "$ref"
+
+# Scout at REF inits an empty root of its own; no fs detail is read.
+mkdir "$tmp/root"
+db=$tmp/root/.scout.db
+uv run --quiet --project "$tmp/wt" python -c '
+import sys
+from pathlib import Path
+from scout.lib.manifest import Manifest
+Manifest.init(Path(sys.argv[1]), Path(sys.argv[2]), detail={})
+' "$db" "$tmp/root"
+
+# The temp root would make every dump differ; a fixed placeholder replaces it.
+sqlite3 "$db" "UPDATE meta SET value = '/snapshot-root' WHERE property = 'root';"
+
+mkdir -p "$top/test/fixture/schema"
+sqlite3 "$db" .dump > "$top/test/fixture/schema/v$version.sql"
+echo "wrote test/fixture/schema/v$version.sql"

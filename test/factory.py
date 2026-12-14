@@ -6,6 +6,7 @@ Created: 2026-09-04
 License: AGPL-3.0-or-later
 """
 
+import sqlite3 as sql
 from dataclasses import dataclass, field
 from pathlib import Path
 from pathlib import PurePosixPath as PPP
@@ -91,3 +92,13 @@ def mk_manifest(
 ) -> Manifest:
     """Return a Manifest freshly init'd at root / name, rooted at root."""
     return Manifest.init(root / name, root, comment=comment, detail={})
+
+
+def mk_manifest_at(version: int, root: Path) -> Manifest:
+    """Return a manifest built at root from schema snapshot v<version>."""
+    schema_file = Path(__file__).parent / "fixture" / "schema" / f"v{version}.sql"
+    with sql.connect(db := root / ".scout.db") as conn:
+        conn.executescript(schema_file.read_text())
+        q = "UPDATE meta SET value = ? WHERE property = 'root';"
+        conn.execute(q, (root.resolve().as_posix(),))
+        return Manifest.connect(db)
