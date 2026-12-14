@@ -28,6 +28,15 @@ class InitDone(CliEvent):
 
 
 @dataclass(frozen=True)
+class MigrateDone(CliEvent):
+    """Migrate finished: the manifest and its schema before and after."""
+
+    repo: Path
+    before: int
+    after: int
+
+
+@dataclass(frozen=True)
 class ScanFile(CliEvent):
     """One file processed: its root-relative path, its row, its outcome."""
 
