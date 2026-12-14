@@ -104,7 +104,8 @@ e2e tests carry `@pytest.mark.e2e`; `just test -m "not e2e"` is the
 fast loop.
 
 Before writing tests,
-read the `conftest.py` files covering the area and the neighboring test modules.
+read the `conftest.py` files covering the area, the neighboring test modules,
+and the shared assertion helpers in `test/assertion.py`.
 Fixtures are the zero-arg calls of factories with override kwargs;
 a test that rebuilds a factory's work inline is a duplicate.
 A test module is named for the source module it pins;
@@ -123,6 +124,9 @@ reached through an entry point that takes no arguments,
 like the CLI in an e2e test.
 
 A unit's tests pin its own duties; a caller's tests pin only wiring.
+When a unit's duties are split out to a new unit,
+the old unit's tests are audited in the same change:
+they keep its remaining duty and a wiring case for what moved.
 A test that asserts a callee's duty through its caller is misplaced,
 and an arrangement that reaches through a layer to force one is a smell.
 A smell raised in review is a question about the design,
@@ -305,6 +309,29 @@ Code conventions:
       when the module has been majorly revised or moved;
     - `License: AGPL-3.0-or-later` last,
       the one license for the whole repo.
+
+## Schema changes
+
+`Manifest.SCHEMA_VERSION` is the version `init` writes.
+`scout migrate` brings an older manifest current,
+one step per version, through `STEPS` in `scout.lib.manifest.migrate`.
+
+- A step:
+  - takes only the `DBConnector` and holds its own SQL as literals;
+  - is a deterministic function of the manifest's contents;
+    - no clock, no randomness, no host state;
+  - runs in one transaction with its `schema_version` bump.
+- A PR bumping `SCHEMA_VERSION`:
+  - adds the snapshot of the version it leaves,
+    - by `script/schema-snapshot REF VERSION`,
+    - with REF the last commit writing that version;
+    - the dump is reviewed in the diff;
+  - adds its step to `STEPS`.
+- Each step is tested on its own:
+  - arranged by `factory.mk_manifest_at` at the version it leaves;
+  - its schema afterward equals the next version's snapshot,
+    - or `init`'s schema while that version is current;
+  - and its data rules are pinned beside it.
 
 ## Documentation discipline
 
